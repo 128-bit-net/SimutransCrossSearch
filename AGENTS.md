@@ -21,9 +21,10 @@ composer run docs        # docs-lint (npx github:128na/docs-lint#v1.0.0, require
 
 **`php artisan test` をそのまま実行しない。** Feature テストは `RefreshDatabase` を使い、`phpunit.xml` は DB を
 切り替えないので、`.env` の `DB_DATABASE`（開発用 DB）が `migrate:fresh` で作り直される。
-テスト用の DB（例: `cs_test`）を作り、環境変数で指定する。
+テスト用の DB（例: `cs_test`）を作り、環境変数で指定する。設定キャッシュがあると指定が効かないので、先に消す。
 
 ```bash
+php artisan config:clear
 DB_DATABASE=cs_test php artisan test                  # bash
 $env:DB_DATABASE='cs_test'; php artisan test          # PowerShell（同じシェルに値が残る）
 ```

@@ -188,9 +188,11 @@ composer all
 
 ### テスト実行
 
-テストは接続先の DB を作り直します。開発用の DB を消さないよう、テスト用の DB（例: `cs_test`）を作って指定してください。
+テストは接続先の DB を作り直します。開発用の DB を消さないよう、テスト用の DB（例: `cs_test`）を作って指定してください。設定キャッシュがあると指定が効かないので、先に消します。
 
 ```bash
+php artisan config:clear
+
 # PHPUnit実行
 DB_DATABASE=cs_test php artisan test
 
