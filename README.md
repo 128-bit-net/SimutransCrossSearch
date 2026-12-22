@@ -188,19 +188,11 @@ composer all
 
 ### テスト実行
 
-テストは接続先の DB を作り直します。開発用の DB を消さないよう、テスト用の DB（例: `cs_test`）を作って指定してください。設定キャッシュがあると指定が効かないので、先に消します。
+テストは接続先の DB を作り直すため、`phpunit.xml` で専用の `cs_test` に固定しています。先に MySQL に `cs_test` を作ってください。「テストの接続先が cs_test ではなく…」と出て止まったら、`php artisan config:clear` を実行します。
 
 ```bash
-php artisan config:clear
-
-# PHPUnit実行
-DB_DATABASE=cs_test php artisan test
-
-# または
-DB_DATABASE=cs_test vendor/bin/phpunit
+php artisan test
 ```
-
-PowerShell では、先に `$env:DB_DATABASE='cs_test'` を実行します。
 
 ### IDE Helper 生成
 
