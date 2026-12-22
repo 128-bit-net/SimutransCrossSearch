@@ -176,8 +176,8 @@ php artisan app:notion-sync
 ```bash
 composer pint        # フォーマット
 composer stan        # 静的解析
-composer rector      # リファクタリング
-composer all         # 全チェック実行
+composer rector      # リファクタリング（ファイルを書き換える）
+composer all         # 一式を実行（ファイルを書き換える）
 ```
 
 ## 環境変数
@@ -237,11 +237,7 @@ composer all         # 全チェック実行
 
 ### 実行
 
-```bash
-php artisan test
-# または
-vendor/bin/phpunit
-```
+開発用の DB が作り直されるため、そのまま実行しない。`/AGENTS.md` の「テスト」に従う。
 
 ### 構成
 
@@ -353,14 +349,6 @@ return $query->paginate(20);
 -   XSS 対策: Blade 自動エスケープ
 -   CSRF 対策: Laravel 標準機能
 -   環境変数: `.env`で管理（Git には含めない）
-
-## デプロイ
-
-1. 依存関係インストール: `composer install --no-dev`
-2. 設定最適化: `php artisan config:cache`
-3. ルートキャッシュ: `php artisan route:cache`
-4. ビューキャッシュ: `php artisan view:cache`
-5. スケジューラー設定: crontab に追加
 
 ## トラブルシューティング
 
