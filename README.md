@@ -89,10 +89,10 @@ MySQL データベースを作成：
 CREATE DATABASE cs CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 ```
 
-データベーススキーマをインポート：
+テーブルを作成（`database/schema/mysql-schema.sql` を自動で読み込み、その後のマイグレーションを適用します。`mysql` コマンドに PATH が通っている必要があります）：
 
 ```bash
-mysql -u root -p cs < database/schema/mysql-schema.sql
+php artisan migrate
 ```
 
 ### 6. キャッシュディレクトリの権限設定
@@ -179,22 +179,28 @@ composer pint
 # PHPStanで静的解析
 composer stan
 
-# Rectorでコードリファクタリング
+# Rectorでコードリファクタリング（ファイルを書き換える。見るだけなら vendor/bin/rector --dry-run）
 composer rector
 
-# 全チェック実行
+# 一式を実行（ide-helper・rector・pint がファイルを書き換える）
 composer all
 ```
 
 ### テスト実行
 
+テストは接続先の DB を作り直します。開発用の DB を消さないよう、テスト用の DB（例: `cs_test`）を作って指定してください。設定キャッシュがあると指定が効かないので、先に消します。
+
 ```bash
+php artisan config:clear
+
 # PHPUnit実行
-php artisan test
+DB_DATABASE=cs_test php artisan test
 
 # または
-vendor/bin/phpunit
+DB_DATABASE=cs_test vendor/bin/phpunit
 ```
+
+PowerShell では、先に `$env:DB_DATABASE='cs_test'` を実行します。
 
 ### IDE Helper 生成
 
