@@ -2,9 +2,11 @@
     @forelse ($this->pages as $page)
     <li class="my-2">
         <div>
-            @foreach ($page->paks as $pak)
+            @forelse ($page->paks as $pak)
             <span class="inline-flex items-center rounded-md bg-green-50 px-2 py-1 text-xs font-medium text-green-700 ring-1 ring-inset ring-green-600/20">{{ __('misc.'.$pak->slug->value) }}</span>
-            @endforeach
+            @empty
+            <span class="inline-flex items-center rounded-md bg-green-50 px-2 py-1 text-xs font-medium text-green-700 ring-1 ring-inset ring-green-600/20">{{ __('misc.'.App\Enums\PakFilter::Other->value) }}</span>
+            @endforelse
 
             <span class="inline-flex items-center rounded-md bg-gray-50 px-2 py-1 text-xs font-medium text-gray-600 ring-1 ring-inset ring-gray-500/10">{{ __('misc.'.$page->site_name->value) }}</span>
 

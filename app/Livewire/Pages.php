@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace App\Livewire;
 
 use App\Actions\SearchPage\SearchAction;
-use App\Enums\PakSlug;
+use App\Enums\PakFilter;
 use App\Enums\SiteName;
 use App\Models\Page;
+use App\Rules\MaxSearchWords;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Contracts\View\View;
 use Illuminate\Pagination\Paginator;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Url;
 use Livewire\Attributes\Validate;
@@ -19,7 +21,11 @@ use Livewire\Livewire;
 
 final class Pages extends Component
 {
-    #[Validate('string|max:20')]
+    private const int MAX_KEYWORD_LENGTH = 100;
+
+    private const int MAX_KEYWORD_WORDS = 10;
+
+    #[Validate(['string', 'max:'.self::MAX_KEYWORD_LENGTH, new MaxSearchWords(self::MAX_KEYWORD_WORDS)])]
     #[Url]
     public string $keyword = '';
 
@@ -31,9 +37,10 @@ final class Pages extends Component
      */
     #[Url]
     public array $paks = [
-        PakSlug::Pak64->value => true,
-        PakSlug::Pak128->value => true,
-        PakSlug::Pak128Jp->value => true,
+        PakFilter::Pak64->value => true,
+        PakFilter::Pak128->value => true,
+        PakFilter::Pak128Jp->value => true,
+        PakFilter::Other->value => true,
     ];
 
     /**
@@ -57,14 +64,26 @@ final class Pages extends Component
     {
         Paginator::currentPathResolver(fn (): string => Livewire::originalPath());
 
-        // #[Url]経由でURLクエリ文字列から配列をハイドレートすると、値が
-        // 真偽値ではなく文字列 '0'/'1' になる（PHP側のarray_filter等では
-        // '0'はfalsy値として扱われるため検索フィルタ自体は正しく動作するが、
-        // フロントに送られるJSON上は非空文字列としてtruthyに評価されてしまい、
-        // チェックボックスの表示が実際の選択状態を反映しなくなる）。
-        // 明示的にboolへキャストし直して補正する。
-        $this->paks = array_map(fn (mixed $value): bool => (bool) $value, $this->paks);
-        $this->sites = array_map(fn (mixed $value): bool => (bool) $value, $this->sites);
+        // #[Url]経由でハイドレートした配列の値は、真偽値ではなく文字列
+        // （JSが書く'true'/'false'、ページ送りが書く'1'/'0'）になる。チェックボックスの
+        // 表示が実際の選択状態と食い違わないよう、ここで真偽値へ直す。
+        $this->paks = $this->normalizedPaks();
+        $this->sites = $this->normalizedSites();
+    }
+
+    /**
+     * URLから開いたときだけの処理。
+     */
+    public function mount(): void
+    {
+        $this->applyUrlOlderThanOtherFilter();
+
+        // #[Validate]は更新時にしか働かないので、URLで渡されたキーワードはここで検証する。
+        try {
+            $this->validateOnly('keyword');
+        } catch (ValidationException $validationException) {
+            $this->setErrorBag($validationException->validator->errors());
+        }
     }
 
     public function render(): View
@@ -85,6 +104,7 @@ final class Pages extends Component
     public function clear(): void
     {
         $this->reset('keyword', 'paks', 'sites', 'page');
+        $this->resetValidation();
     }
 
     /**
@@ -109,8 +129,8 @@ final class Pages extends Component
         // プロパティから明示的に構築する。
         return $pages->appends([
             'keyword' => $this->keyword,
-            'paks' => $this->paks,
-            'sites' => $this->sites,
+            'paks' => $this->normalizedPaks(),
+            'sites' => $this->normalizedSites(),
         ]);
     }
 
@@ -119,7 +139,7 @@ final class Pages extends Component
      */
     private function selectedPaks(): array
     {
-        return array_keys(array_filter($this->paks));
+        return array_keys(array_filter($this->normalizedPaks()));
     }
 
     /**
@@ -127,6 +147,57 @@ final class Pages extends Component
      */
     private function selectedSites(): array
     {
-        return array_keys(array_filter($this->sites));
+        return array_keys(array_filter($this->normalizedSites()));
+    }
+
+    /**
+     * boot()の後に文字列が入ることもあるので（履歴からの復元など）、検索に使う時点でも必ずここを通す。
+     *
+     * @return array<int|string,bool>
+     */
+    private function normalizedPaks(): array
+    {
+        return $this->normalizeSelection(array_column(PakFilter::cases(), 'value'), $this->paks);
+    }
+
+    /**
+     * @return array<string,bool>
+     */
+    private function normalizedSites(): array
+    {
+        return $this->normalizeSelection(array_column(SiteName::cases(), 'value'), $this->sites);
+    }
+
+    /**
+     * 知らないキーは捨て、値は真偽値にする（(bool) 'false' は true になるのでキャストは使えない）。
+     *
+     * @param  array<int,string>  $keys
+     * @param  array<int|string,mixed>  $selection
+     * @return array<string,bool>
+     */
+    private function normalizeSelection(array $keys, array $selection): array
+    {
+        $normalized = [];
+        foreach ($keys as $key) {
+            $normalized[$key] = filter_var($selection[$key] ?? false, FILTER_VALIDATE_BOOL);
+        }
+
+        return $normalized;
+    }
+
+    /**
+     * 「その他」が無かった頃に共有されたURLの意味を保つ。
+     *
+     * 3つの主なPaksetで絞り込んでいたURLには「その他」を混ぜない。全部選ばれていたURLは
+     * 「すべて」の意味なので、「その他」も含める。
+     */
+    private function applyUrlOlderThanOtherFilter(): void
+    {
+        $paks = request()->query('paks');
+        if (! is_array($paks) || array_key_exists(PakFilter::Other->value, $paks)) {
+            return;
+        }
+
+        $this->paks[PakFilter::Other->value] = ! in_array(false, $this->normalizedPaks(), true);
     }
 }

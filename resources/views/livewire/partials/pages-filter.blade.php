@@ -1,12 +1,12 @@
 <div class="mb-2">
-    @foreach (App\Enums\PakSlug::cases() as $pak)
-    <label class="leading-6 text-gray-900 pr-3 font-medium dark:text-white">
+    @foreach (App\Enums\PakFilter::cases() as $pak)
+    <label class="inline-block leading-6 text-gray-900 pr-3 font-medium dark:text-white">
         <input type="checkbox" class="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500 dark:focus:ring-blue-600 dark:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600" wire:model="paks.{{$pak->value}}" />
         {{__('misc.'.$pak->value)}}</label>
     @endforeach
 
     @foreach (App\Enums\SiteName::cases() as $site)
-    <label class="leading-6 text-gray-900 pr-3 font-medium dark:text-white">
+    <label class="inline-block leading-6 text-gray-900 pr-3 font-medium dark:text-white">
         <input type="checkbox" class="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500 dark:focus:ring-blue-600 dark:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600" wire:model="sites.{{$site->value}}" />{{__('misc.'.$site->value)}}</label>
     @endforeach
 </div>

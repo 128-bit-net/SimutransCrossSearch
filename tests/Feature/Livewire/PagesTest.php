@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Livewire;
 
+use App\Enums\PakFilter;
 use App\Enums\PakSlug;
 use App\Enums\SiteName;
 use App\Livewire\Pages;
@@ -11,6 +12,7 @@ use App\Models\Page;
 use App\Models\Pak;
 use App\Models\RawPage;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Feature\TestCase;
 
 final class PagesTest extends TestCase
@@ -28,6 +30,7 @@ final class PagesTest extends TestCase
                 PakSlug::Pak64->value => true,
                 PakSlug::Pak128->value => true,
                 PakSlug::Pak128Jp->value => true,
+                PakFilter::Other->value => true,
             ])
             ->assertSet('sites', [
                 SiteName::Japan->value => true,
@@ -107,7 +110,7 @@ final class PagesTest extends TestCase
         // ('0' == false は true)のため検知できず、instance()の値を厳密に
         // 比較する。
         $testable = Livewire::withQueryParams([
-            'paks' => ['64' => '0', '128' => '1', '128-japan' => '1'],
+            'paks' => ['64' => '0', '128' => '1', '128-japan' => '1', 'other' => '0'],
             'sites' => ['japan' => '1', 'twitrans' => '0', 'portal' => '1'],
         ])->test(Pages::class);
 
@@ -115,6 +118,7 @@ final class PagesTest extends TestCase
             PakSlug::Pak64->value => false,
             PakSlug::Pak128->value => true,
             PakSlug::Pak128Jp->value => true,
+            PakFilter::Other->value => false,
         ], $testable->instance()->paks);
         $this->assertSame([
             SiteName::Japan->value => true,
@@ -150,7 +154,9 @@ final class PagesTest extends TestCase
     public function test_keyword_over_max_length_fails_validation(): void
     {
         Livewire::test(Pages::class)
-            ->set('keyword', str_repeat('a', 21))
+            ->set('keyword', str_repeat('あ', 100))
+            ->assertHasNoErrors()
+            ->set('keyword', str_repeat('あ', 101))
             ->assertHasErrors(['keyword' => 'max']);
     }
 
@@ -177,5 +183,158 @@ final class PagesTest extends TestCase
 
         $this->assertCount(1, $results);
         $this->assertSame($matching->id, $results->first()->id);
+    }
+
+    /**
+     * @return array<string,array{string,bool}>
+     */
+    public static function urlBooleans(): array
+    {
+        return [
+            'JS が書く false' => ['false', false],
+            'JS が書く true' => ['true', true],
+            'ページ送りが書く 0' => ['0', false],
+            'ページ送りが書く 1' => ['1', true],
+            '空' => ['', false],
+        ];
+    }
+
+    #[DataProvider('urlBooleans')]
+    public function test_url_filter_values_are_applied_to_state_and_results(string $value, bool $selected): void
+    {
+        [$pak64Page, $pak128Page] = $this->createPak64AndPak128Pages();
+
+        $testable = Livewire::withQueryParams([
+            'paks' => ['64' => $value, '128' => 'true', '128-japan' => 'true', 'other' => 'true'],
+            'sites' => ['japan' => 'true', 'twitrans' => $value, 'portal' => 'true'],
+        ])->test(Pages::class);
+
+        $this->assertSame($selected, $testable->instance()->paks['64']);
+        $this->assertSame($selected, $testable->instance()->sites['twitrans']);
+        $this->assertEqualsCanonicalizing(
+            $selected ? [$pak64Page->id, $pak128Page->id] : [$pak128Page->id],
+            $testable->instance()->pages->pluck('id')->all(),
+        );
+    }
+
+    public function test_string_filter_values_set_after_boot_are_still_treated_as_booleans(): void
+    {
+        // boot() の後に URL 由来の文字列が入っても（履歴の「戻る」など）、検索とページ送りは崩れない。
+        // set() は1回ごとに1リクエストなので、直前に入れた値だけが文字列のまま残る。
+        [$pak64Page, $pak128Page] = $this->createPak64AndPak128Pages();
+        $pak128Page->update(['site_name' => SiteName::Twitrans]);
+
+        $byPak = Livewire::test(Pages::class)
+            ->set('paks', ['64' => 'false', '128' => 'true', '128-japan' => 'false', 'other' => 'false'])
+            ->instance()
+            ->pages;
+        $this->assertSame([$pak128Page->id], $byPak->pluck('id')->all());
+        $this->assertStringContainsString('paks[64]=0', urldecode($byPak->url(2)));
+
+        $bySite = Livewire::test(Pages::class)
+            ->set('sites', ['japan' => 'true', 'twitrans' => 'false', 'portal' => 'false'])
+            ->instance()
+            ->pages;
+        $this->assertSame([$pak64Page->id], $bySite->pluck('id')->all());
+        $this->assertStringContainsString('sites[twitrans]=0', urldecode($bySite->url(2)));
+    }
+
+    /**
+     * @return array<string,array{array<string,string>,bool}>
+     */
+    public static function urlsWithoutOther(): array
+    {
+        return [
+            'pak の指定なし' => [[], true],
+            '3つとも選択' => [['64' => '1', '128' => '1', '128-japan' => '1'], true],
+            '絞り込みあり' => [['64' => 'true', '128' => 'false', '128-japan' => 'true'], false],
+            '全部外し' => [['64' => '0', '128' => '0', '128-japan' => '0'], false],
+            'その他を明示' => [['64' => '0', '128' => '0', '128-japan' => '0', 'other' => '1'], true],
+        ];
+    }
+
+    /**
+     * @param  array<string,string>  $paks
+     */
+    #[DataProvider('urlsWithoutOther')]
+    public function test_shared_urls_older_than_the_other_filter_keep_their_meaning(array $paks, bool $other): void
+    {
+        $testable = Livewire::withQueryParams($paks === [] ? [] : ['paks' => $paks])->test(Pages::class);
+
+        $this->assertSame($other, $testable->instance()->paks[PakFilter::Other->value]);
+    }
+
+    public function test_pages_without_major_pak_are_listed_with_other_badge(): void
+    {
+        $page = Page::factory()->create(['site_name' => SiteName::Portal, 'title' => 'pak192 comic addon']);
+
+        $testable = Livewire::test(Pages::class)
+            ->assertSee('pak192 comic addon');
+
+        $this->assertSame([$page->id], $testable->instance()->pages->pluck('id')->all());
+        $this->assertMatchesRegularExpression('#<span[^>]*>その他</span>#u', $testable->html());
+
+        $testable->set('paks.'.PakFilter::Other->value, false)
+            ->assertDontSee('pak192 comic addon');
+    }
+
+    /**
+     * @return array<string,array{string}>
+     */
+    public static function tooLongKeywords(): array
+    {
+        return [
+            '文字数' => [str_repeat('長', 101)],
+            '語数' => ['a b c d e f g h i j k'],
+        ];
+    }
+
+    #[DataProvider('tooLongKeywords')]
+    public function test_results_are_not_shown_together_with_a_keyword_error(string $keyword): void
+    {
+        $page = Page::factory()->create(['site_name' => SiteName::Portal, 'title' => '常に見えるはずの記事']);
+
+        // 検索欄から
+        $testable = Livewire::test(Pages::class)
+            ->assertSee($page->title)
+            ->set('keyword', $keyword)
+            ->call('onConditionUpdate')
+            ->assertHasErrors('keyword')
+            ->assertSee('以下で指定してください')
+            ->assertDontSee($page->title)
+            ->assertDontSee('該当なし');
+
+        // リセットすればエラーも消えて一覧に戻る
+        $testable->call('clear')
+            ->assertHasNoErrors()
+            ->assertSee($page->title);
+
+        // 共有された URL から
+        Livewire::withQueryParams(['keyword' => $keyword])
+            ->test(Pages::class)
+            ->assertHasErrors('keyword')
+            ->assertDontSee($page->title)
+            ->assertDontSee('該当なし');
+    }
+
+    public function test_ten_words_are_accepted(): void
+    {
+        Livewire::test(Pages::class)
+            ->set('keyword', "a b c d e\u{3000}f g h i j")
+            ->assertHasNoErrors();
+    }
+
+    /**
+     * @return array{Page,Page}
+     */
+    private function createPak64AndPak128Pages(): array
+    {
+        $pak64Page = Page::factory()->create(['site_name' => SiteName::Japan]);
+        $pak64Page->paks()->attach(Pak::factory()->create(['slug' => PakSlug::Pak64]));
+
+        $pak128Page = Page::factory()->create(['site_name' => SiteName::Japan]);
+        $pak128Page->paks()->attach(Pak::factory()->create(['slug' => PakSlug::Pak128]));
+
+        return [$pak64Page, $pak128Page];
     }
 }

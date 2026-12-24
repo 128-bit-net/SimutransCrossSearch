@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace App\Actions\SearchPage;
 
+use App\Enums\PakFilter;
+use App\Enums\PakSlug;
 use App\Models\Page;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Relations\Relation;
 
 final class SearchAction
 {
@@ -18,9 +19,11 @@ final class SearchAction
     public function __invoke(array $data): LengthAwarePaginator
     {
         $query = Page::query()
-            ->withWhereHas('paks', fn (Builder|Relation $builder) => $builder->whereIn('slug', $data['paks']))
+            // 絞り込みに使った Pak だけでなく、記事に付いている Pak をすべて表示する。
+            ->with('paks')
             ->whereIn('site_name', $data['sites']);
 
+        $this->addPakQuery($query, $data['paks']);
         $this->addKeywordQuery($query, $data['keyword']);
 
         return $query->orderBy('last_modified', 'desc')
@@ -30,31 +33,52 @@ final class SearchAction
 
     /**
      * @param  Builder<Page>  $builder
+     * @param  array<int,int|string>  $paks
+     */
+    private function addPakQuery(Builder $builder, array $paks): void
+    {
+        $paks = array_map(strval(...), $paks);
+        $allFilters = array_column(PakFilter::cases(), 'value');
+
+        // 「その他」を含めて全部選ばれていれば、すべての記事が当てはまる。
+        if (array_diff($allFilters, $paks) === []) {
+            return;
+        }
+
+        $builder->where(function (Builder $builder) use ($paks): void {
+            $builder->whereHas('paks', fn (Builder $builder) => $builder->whereIn('slug', $paks));
+
+            if (in_array(PakFilter::Other->value, $paks, true)) {
+                $builder->orWhereDoesntHave('paks', fn (Builder $builder) => $builder->whereIn('slug', PakSlug::cases()));
+            }
+        });
+    }
+
+    /**
+     * @param  Builder<Page>  $builder
      */
     private function addKeywordQuery(Builder $builder, string $keyword): void
     {
-        $builder->where(function (Builder $builder) use ($keyword): void {
-            foreach (explode(' ', $keyword) as $word) {
-                $word = trim($word);
-                if ($word === '') {
-                    continue;
-                }
-
-                if (str_starts_with($word, '-')) {
-                    $word = trim(substr($word, 1));
-                    if ($word !== '' && $word !== '0') {
-                        $builder->where(function (Builder $builder) use ($word): void {
-                            $builder->where('title', 'not like', sprintf('%%%s%%', $word));
-                            $builder->where('text', 'not like', sprintf('%%%s%%', $word));
-                        });
-                    }
-                } else {
-                    $builder->where(function (Builder $builder) use ($word): void {
-                        $builder->where('title', 'like', sprintf('%%%s%%', $word));
-                        $builder->orWhere('text', 'like', sprintf('%%%s%%', $word));
-                    });
-                }
+        foreach ((new SplitKeyword)($keyword) as $word) {
+            if (! str_starts_with($word, '-')) {
+                $pattern = $this->toLikePattern($word);
+                $builder->where(function (Builder $builder) use ($pattern): void {
+                    $builder->where('title', 'like', $pattern);
+                    $builder->orWhere('text', 'like', $pattern);
+                });
+            } elseif ($word !== '-') {
+                $pattern = $this->toLikePattern(substr($word, 1));
+                $builder->where('title', 'not like', $pattern);
+                $builder->where('text', 'not like', $pattern);
             }
-        });
+        }
+    }
+
+    /**
+     * `%` `_` `\` を LIKE の特殊文字ではなく、ただの文字として探す。
+     */
+    private function toLikePattern(string $word): string
+    {
+        return '%'.addcslashes($word, '\\%_').'%';
     }
 }

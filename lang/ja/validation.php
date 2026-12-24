@@ -22,6 +22,7 @@ return [
         'string' => ':attributeは、:max文字以下で指定してください。',
         'array' => ':attributeは:max個以下指定してください。',
     ],
+    'max_search_words' => ':attributeは、:max語以下で指定してください。',
     'required' => ':attributeは必ず指定してください。',
 
     /*
