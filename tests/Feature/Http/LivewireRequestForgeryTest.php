@@ -44,8 +44,10 @@ final class LivewireRequestForgeryTest extends TestCase
 
         $html = $testResponse->json('components.0.effects.html');
         $this->assertIsString($html);
-        $this->assertStringContainsString('Steam Locomotive', $html);
-        $this->assertStringNotContainsString('City Bus', $html);
+        // 題名の検索語は強調のタグで区切られるので、文字だけで比べる。
+        $text = strip_tags($html);
+        $this->assertStringContainsString('Steam Locomotive', $text);
+        $this->assertStringNotContainsString('City Bus', $text);
     }
 
     /** @return array<string, array{array<string, string>}> */

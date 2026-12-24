@@ -374,6 +374,40 @@ final class PagesTest extends TestCase
         $this->assertSame('', $this->statusText($html));
     }
 
+    public function test_results_show_the_text_around_the_keyword(): void
+    {
+        Page::factory()->create([
+            'site_name' => SiteName::Portal,
+            'title' => '寝台電車セット',
+            'text' => 'ページの先頭の案内。'.str_repeat('長い前置き。', 20).'ここで寝台電車を配布します。',
+        ]);
+
+        Livewire::test(Pages::class)
+            ->assertSee('ページの先頭の案内。')
+            ->assertDontSeeHtml('<mark')
+            ->set('keyword', '寝台電車 -貨車')
+            ->assertDontSee('ページの先頭の案内。')
+            ->assertSeeHtml('寝台電車</mark>セット')
+            ->assertSeeHtml('寝台電車</mark>を配布します。');
+    }
+
+    public function test_html_in_search_results_is_escaped(): void
+    {
+        Page::factory()->create([
+            'site_name' => SiteName::Portal,
+            'title' => '<b>bus</b>',
+            'text' => '<img src=x onerror=alert(1)> bus',
+        ]);
+
+        foreach (['', 'bus', '<img', 'b'] as $keyword) {
+            Livewire::test(Pages::class)
+                ->set('keyword', $keyword)
+                ->assertSee('1件')
+                ->assertDontSeeHtml('<img')
+                ->assertDontSeeHtml('<b>');
+        }
+    }
+
     /**
      * @return array{Page,Page}
      */
