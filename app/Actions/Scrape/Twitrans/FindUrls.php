@@ -24,9 +24,17 @@ final readonly class FindUrls
      */
     public function __invoke(): Collection
     {
-        return $this->getTargetUrls()
+        $urls = $this->getTargetUrls()
             ->filter(fn (string $url): bool => $this->filter($url))
             ->map(fn (string $url): string => $this->toFullUrl($url));
+
+        // 一覧ページの構造が変わるなどして 0 件になっても静かに終わらせず、
+        // ScrapeAction/ScrapeCommand の失敗検知・通知経路に乗せる（Japan\FindUrls と同じ）。
+        if ($urls->isEmpty()) {
+            throw new \RuntimeException('Twitrans: FindUrls matched 0 target URLs. サイトの一覧ページ構造が変わった可能性があります。');
+        }
+
+        return $urls;
     }
 
     /**

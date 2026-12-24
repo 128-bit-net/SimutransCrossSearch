@@ -6,7 +6,9 @@ namespace Tests\Feature\Actions\Scrape\Twitrans;
 
 use App\Actions\Scrape\FetchHtml;
 use App\Actions\Scrape\Twitrans\FindUrls;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Http;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Feature\TestCase;
 
 final class FindUrlsTest extends TestCase
@@ -114,5 +116,29 @@ final class FindUrlsTest extends TestCase
         $this->assertSame([
             'https://wikiwiki.jp/twitrans/addon/pak64/train1',
         ], $urls->values()->all());
+    }
+
+    /**
+     * @return array<string,array{string}>
+     */
+    public static function listsWithoutTargets(): array
+    {
+        return [
+            '構造が変わって1件も読めない' => ['<html><body><main><ul><li><a href="/twitrans/addon/pak64/train1">train1</a></li></ul></main></body></html>'],
+            '読めたが対象が1件も無い' => ['<html><body><div id="content"><ul><li><a href="/twitrans/FrontPage">FrontPage</a></li></ul></div></body></html>'],
+        ];
+    }
+
+    #[DataProvider('listsWithoutTargets')]
+    public function test_throws_when_no_target_url_is_found(string $listHtml): void
+    {
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://wikiwiki.jp/twitrans?cmd=list' => Http::response($listHtml, 200),
+        ]);
+
+        $findUrls = new FindUrls(new FetchHtml(retryTimes: 1, sleepMilliseconds: 1, useCache: false));
+
+        $this->assertThrows(fn (): Collection => ($findUrls)(), \RuntimeException::class, 'Twitrans: FindUrls matched 0 target URLs');
     }
 }

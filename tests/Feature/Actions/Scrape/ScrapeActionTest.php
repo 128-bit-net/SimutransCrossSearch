@@ -13,6 +13,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Sleep;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use Tests\Feature\TestCase;
@@ -21,11 +22,22 @@ final class ScrapeActionTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Sleep::fake();
+    }
+
     public function test_invokes_handlers_for_all_sites_when_null_provided(): void
     {
         Http::fake([
             'https://japanese.simutrans.com?cmd=list' => Http::response(
                 '<html><body><div id="body"><ul><li><a href="./?Addon128/Aircrafts">Aircrafts</a></li></ul></div></body></html>',
+                200
+            ),
+            'https://wikiwiki.jp/twitrans?cmd=list' => Http::response(
+                '<html><body><div id="content"><ul><li><a href="/twitrans/addon/pak64/train1">train1</a></li></ul></div></body></html>',
                 200
             ),
             '*' => Http::response('<html><body></body></html>', 200),
@@ -67,6 +79,10 @@ final class ScrapeActionTest extends TestCase
     {
         Http::fake([
             'https://japanese.simutrans.com?cmd=list' => fn (): never => throw new ConnectionException('connection failed'),
+            'https://wikiwiki.jp/twitrans?cmd=list' => Http::response(
+                '<html><body><div id="content"><ul><li><a href="/twitrans/addon/pak64/train1">train1</a></li></ul></div></body></html>',
+                200
+            ),
             '*' => Http::response('<html><body></body></html>', 200),
         ]);
 
