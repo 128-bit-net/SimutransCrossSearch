@@ -22,6 +22,9 @@ final class IndexPageStructureTest extends TestCase
         return [
             '見出し' => ['//h1[normalize-space()="Simutransアドオン横断検索"]', 1],
             '主要部分' => ['//main//input[@id="keyword"]', 1],
+            // 変換を確定する Enter で検索しないよう、Enter はキー操作ではなく form の送信で受ける。
+            '検索のフォーム' => ['//form[@role="search"][@*[name()="x-on:submit.prevent"]][.//input[@id="keyword"][not(@*[starts-with(name(), "wire:keydown")])]]//button[@type="submit"][normalize-space()="検索"]', 1],
+            'リセットは送信しない' => ['//form[@role="search"]//button[@type="button"][normalize-space()="リセット"]', 1],
             '入力欄のラベル' => ['//label[@for="keyword"][normalize-space()="キーワード"]', 1],
             'Pakset のまとまり' => ['//*[@role="group"][@aria-label="Pakset"]//input[@type="checkbox"]', 4],
             '掲載サイトのまとまり' => ['//*[@role="group"][@aria-label="掲載サイト"]//input[@type="checkbox"]', 3],
