@@ -1,8 +1,11 @@
 {
-    "Showing": " ",
-    "to": "~",
-    "of": "件目/",
-    "results": "件",
+    "Unauthorized": "認証が必要です",
+    "Forbidden": "このページは表示できません",
+    "Not Found": "ページが見つかりません",
+    "Page Expired": "ページの有効期限が切れました",
+    "Too Many Requests": "アクセスが集中しています",
+    "Server Error": "サーバーで問題が起きました",
+    "Service Unavailable": "ただいまメンテナンス中です",
     "(and :count more error)": "(その他、:countエラーあり)",
     "(and :count more errors)": "(その他、:countエラーあり)|(その他、:countエラーあり)|(その他、:countエラーあり)"
 }

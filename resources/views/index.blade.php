@@ -26,12 +26,12 @@
     </head>
     <body class="dark:bg-gray-900 ">
         @include('header')
-        <section class="px-4 lg:px-6 py-2.5 my-2.5">
+        <main class="px-4 lg:px-6 py-2.5 my-2.5">
             <div class="mx-auto max-w-screen-md">
                 @include('greeting')
                 <livewire:pages />
             </div>
-        </section>
+        </main>
         @include('footer')
     </body>
 </html>

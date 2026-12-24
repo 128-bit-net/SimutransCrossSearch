@@ -324,6 +324,37 @@ final class PagesTest extends TestCase
             ->assertHasNoErrors();
     }
 
+    public function test_result_count_is_always_shown(): void
+    {
+        $this->assertSame('0件', $this->statusText(Livewire::test(Pages::class)->html()));
+
+        Page::factory()->create(['site_name' => SiteName::Portal, 'title' => '1件だけ当たる記事', 'text' => '本文']);
+        $html = Livewire::test(Pages::class)->html();
+        $this->assertSame('1件', $this->statusText($html));
+        $this->assertStringNotContainsString('<nav', $html);
+
+        for ($i = 0; $i < 59; $i++) {
+            Page::factory()->create([
+                'site_name' => SiteName::Portal,
+                'url' => 'https://example.test/count-'.$i,
+                'raw_page_id' => RawPage::factory()->create(['url' => 'https://example.test/count-raw-'.$i])->id,
+            ]);
+        }
+
+        $html = Livewire::withQueryParams(['page' => 2])->test(Pages::class)->html();
+        $this->assertSame('60件中 51〜60件目', $this->statusText($html));
+        // スマホ幅のページ送りにも、今のページと全体のページ数が出る。
+        $this->assertStringContainsString('</span>2 / 2</span>', $html);
+    }
+
+    public function test_result_count_is_empty_while_the_keyword_is_invalid(): void
+    {
+        // 読み上げは同じ要素の中身の変化で伝わるので、エラー中も要素自体は残す。
+        $html = Livewire::test(Pages::class)->set('keyword', str_repeat('長', 101))->html();
+
+        $this->assertSame('', $this->statusText($html));
+    }
+
     /**
      * @return array{Page,Page}
      */
@@ -336,5 +367,15 @@ final class PagesTest extends TestCase
         $pak128Page->paks()->attach(Pak::factory()->create(['slug' => PakSlug::Pak128]));
 
         return [$pak64Page, $pak128Page];
+    }
+
+    /**
+     * 件数の表示（検索中の文言を除く）。
+     */
+    private function statusText(string $html): string
+    {
+        $this->assertSame(1, preg_match('#role="status".*?<span wire:loading.remove>(.*?)</span>#s', $html, $matches));
+
+        return trim((string) preg_replace('/<!--.*?-->|\s+/s', ' ', $matches[1] ?? ''));
     }
 }
