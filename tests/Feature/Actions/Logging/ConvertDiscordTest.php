@@ -42,6 +42,30 @@ final class ConvertDiscordTest extends TestCase
         $this->assertSame('[REDACTED-SENTINEL]', $message->file['contents']);
     }
 
+    public function test_exception_fits_within_discord_limits_when_logged_through_the_stack_with_daily(): void
+    {
+        // stack では daily の伏字化プロセッサが Discord にも効き、例外は長い文字列になって届く。
+        // Discord は上限を超えた埋め込みを 400 で拒否するので、切らないと通知が1件も届かない。
+        $record = $this->record();
+        $record['message'] = str_repeat('長い題名', 100)."\n".str_repeat('長い説明', 1000);
+        $record['context'] = ['exception' => str_repeat('#0 /path/to/file.php(12): 例外のトレース', 200)]
+            + array_fill_keys(['a', 'b', 'c', 'd', 'e', 'f'], str_repeat('x', 2000));
+
+        $message = Message::make();
+        $this->callProtected(new ConvertDiscord(app('config'), new SecretScrubber), 'addMessageContent', [$message, $record]);
+
+        $embed = $message->toArray()['embeds'][0];
+        $this->assertStringStartsWith('#0 /path/to/file.php', $embed['fields'][0]['value']);
+        $this->assertLessThanOrEqual(256, mb_strlen((string) $embed['title']));
+        $total = mb_strlen($embed['title'].$embed['description']);
+        foreach ($embed['fields'] as $field) {
+            $this->assertLessThanOrEqual(1024, mb_strlen((string) $field['value']));
+            $total += mb_strlen($field['name'].$field['value']);
+        }
+
+        $this->assertLessThanOrEqual(6000, $total);
+    }
+
     private function record(): array
     {
         return [
