@@ -17,22 +17,26 @@ final readonly class ScrapeAction
     {
         $siteNames = $siteName instanceof SiteName ? [$siteName] : SiteName::cases();
 
-        $failure = null;
-
+        $failures = [];
         foreach ($this->handlerFactory->create($siteNames) as $index => $handler) {
             try {
                 $handler($logger);
             } catch (\Throwable $th) {
                 $logger->error('site failed', [$siteNames[$index]->value, $th]);
-                $failure ??= $th;
+                $failures[] = $th;
             }
         }
 
-        // 全サイトを試行した後で改めて投げ直す。呼び出し元(ScrapeCommand)の
-        // report()/終了コード/last_crawl 更新スキップが、1サイトの失敗でも
-        // 引き続き働くようにするため。
-        if ($failure instanceof \Throwable) {
-            throw $failure;
+        // 全サイトを試行した後で最初の失敗を投げ直し、呼び出し元(ScrapeCommand)の report()/終了コード/
+        // last_crawl 更新スキップを働かせる。投げ直せるのは1件だけなので、残りはここで report() する。
+        // report() 自体が通知先の障害で失敗しうるため、ループの中では呼ばない。
+        $firstFailure = array_shift($failures);
+        foreach ($failures as $failure) {
+            report($failure);
+        }
+
+        if ($firstFailure instanceof \Throwable) {
+            throw $firstFailure;
         }
     }
 }

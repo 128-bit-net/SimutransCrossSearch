@@ -17,8 +17,26 @@ final readonly class ExtractAction
     {
         $siteNames = $siteName instanceof SiteName ? [$siteName] : SiteName::cases();
 
-        foreach ($this->handlerFactory->create($siteNames) as $handler) {
-            $handler($logger);
+        $failures = [];
+        foreach ($this->handlerFactory->create($siteNames) as $index => $handler) {
+            try {
+                $handler($logger);
+            } catch (\Throwable $th) {
+                $logger->error('site failed', [$siteNames[$index]->value, $th]);
+                $failures[] = $th;
+            }
+        }
+
+        // 全サイトを試行した後で最初の失敗を投げ直し、呼び出し元(ExtractCommand)の report()/終了コード/
+        // last_extract 更新スキップを働かせる。投げ直せるのは1件だけなので、残りはここで report() する。
+        // report() 自体が通知先の障害で失敗しうるため、ループの中では呼ばない。
+        $firstFailure = array_shift($failures);
+        foreach ($failures as $failure) {
+            report($failure);
+        }
+
+        if ($firstFailure instanceof \Throwable) {
+            throw $firstFailure;
         }
     }
 }

@@ -10,6 +10,8 @@ use App\Actions\Scrape\ScrapeAction;
 use App\Enums\SiteName;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\RequestException;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
@@ -88,5 +90,29 @@ final class ScrapeActionTest extends TestCase
 
         Http::assertNotSent(fn ($request): bool => str_contains((string) $request->url(), 'japanese.simutrans.com/index.php'));
         Http::assertSent(fn ($request): bool => str_contains((string) $request->url(), 'wikiwiki.jp/twitrans'));
+    }
+
+    public function test_every_failed_site_is_reported_when_multiple_sites_fail(): void
+    {
+        $exceptionHandlerFake = Exceptions::fake();
+
+        Http::fake([
+            'https://japanese.simutrans.com?cmd=list' => Http::response('forbidden', 403),
+            'https://wikiwiki.jp/twitrans?cmd=list' => Http::response('not found', 404),
+        ]);
+
+        $this->app->bind(Handler::class, fn (): HandlerInterface => new class implements HandlerInterface
+        {
+            public function __invoke(LoggerInterface $logger): void {}
+        });
+
+        // 1件目(403)は呼び出し元が report() するので投げ直され、2件目(404)はここで report() される。
+        $this->assertThrows(
+            fn () => app(ScrapeAction::class)(null, new NullLogger),
+            fn (RequestException $requestException): bool => $requestException->response->status() === 403,
+        );
+
+        $exceptionHandlerFake->assertReportedCount(1);
+        $exceptionHandlerFake->assertReported(fn (RequestException $requestException): bool => $requestException->response->status() === 404);
     }
 }
