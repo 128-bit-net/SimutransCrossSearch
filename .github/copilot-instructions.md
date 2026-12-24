@@ -69,8 +69,7 @@ app/
 ├── Enums/                # Enum定義
 │   ├── SiteName.php     # japan, twitrans, portal
 │   ├── PakSlug.php      # pak64, pak128, pak128.japan等
-│   ├── Encoding.php     # 文字エンコーディング
-│   └── Rss.php          # RSS設定
+│   └── Encoding.php     # 文字エンコーディング
 ├── Http/
 │   ├── Controllers/
 │   │   ├── PageController.php        # メインページ

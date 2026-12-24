@@ -21,6 +21,7 @@
 
         <link rel="canonical" href="{{ url('/') }}">
         <link rel="shortcut icon" href="{{ url('/favicon.ico') }}" type="image/vnd.microsoft.ico" />
+        @include('feed::links')
 
         <script src="https://cdn.tailwindcss.com"></script>
     </head>

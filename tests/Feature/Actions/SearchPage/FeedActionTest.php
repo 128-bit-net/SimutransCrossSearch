@@ -27,4 +27,14 @@ final class FeedActionTest extends TestCase
         $this->assertCount(1, $pages);
         $this->assertFalse($pages->first()?->relationLoaded('rawPage'));
     }
+
+    public function test_feed_description_states_the_number_of_items_it_returns(): void
+    {
+        Page::factory()->count(FeedAction::MAX_ITEMS + 1)->create();
+
+        $testResponse = $this->get('/feed')->assertOk();
+
+        $this->assertSame(FeedAction::MAX_ITEMS, substr_count((string) $testResponse->getContent(), '<entry>'));
+        $testResponse->assertSee(sprintf('記事%d件', FeedAction::MAX_ITEMS), false);
+    }
 }

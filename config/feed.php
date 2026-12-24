@@ -23,7 +23,7 @@ return [
             'url' => '/feed',
 
             'title' => '記事一覧 (更新日順)',
-            'description' => '日本語wiki、実験室、Portalの記事20件 (更新日順)',
+            'description' => sprintf('日本語wiki、実験室、Portalの記事%d件 (更新日順)', FeedAction::MAX_ITEMS),
             'language' => 'ja-JP',
 
             /*

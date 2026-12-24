@@ -6,12 +6,12 @@ namespace Tests\Feature\Actions\Extract\Japan;
 
 use App\Actions\Extract\ChunkRawPages;
 use App\Actions\Extract\Japan\ExtractContents;
-use App\Actions\Extract\Japan\ExtractLastModified;
 use App\Actions\Extract\Japan\Handler;
 use App\Actions\Extract\MarkExtractFailed;
 use App\Actions\Extract\SyncPak;
 use App\Actions\Extract\UpdateOrCreatePage;
 use App\Actions\Extract\UpdateOrCreatePageWithPaks;
+use App\Actions\Extract\Wiki\ExtractLastModified;
 use App\Enums\SiteName;
 use App\Models\RawPage;
 use Psr\Log\NullLogger;

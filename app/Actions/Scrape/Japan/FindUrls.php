@@ -5,12 +5,13 @@ declare(strict_types=1);
 namespace App\Actions\Scrape\Japan;
 
 use App\Actions\Scrape\FetchHtml;
+use App\Actions\Scrape\Wiki\WikiFindUrls;
 use App\Enums\Encoding;
+use App\Enums\SiteName;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
-use Symfony\Component\DomCrawler\Crawler;
 
-final readonly class FindUrls
+final readonly class FindUrls extends WikiFindUrls
 {
     private const string TOP_URL = 'https://japanese.simutrans.com';
 
@@ -35,40 +36,17 @@ final readonly class FindUrls
         'https://japanese.simutrans.com:443/index.php?%a5%a2%a5%c9%a5%aa%a5%f3%2f',  // アドオン/ (上記以外のパッケージ向けアドオン)
     ];
 
-    public function __construct(
-        private FetchHtml $fetchHtml,
-    ) {}
-
-    /**
-     * @return Collection<int,string>
-     */
-    public function __invoke(): Collection
+    public function __construct(FetchHtml $fetchHtml)
     {
-        $urls = $this->getTargetUrls()
-            ->map(fn (string $url): string => $this->toFullUrl($url))
-            ->filter(fn (string $url): bool => $this->filter($url));
-
-        // 一覧ページの構造が変わるなどして 0 件になった場合、例外を投げずに
-        // 静かに終わると誰にも気づかれないまま(過去に約21ヶ月放置された)。
-        // ScrapeAction/ScrapeCommand の既存の失敗検知・通知経路に乗せる。
-        if ($urls->isEmpty()) {
-            throw new \RuntimeException('Japan: FindUrls matched 0 target URLs. サイトの一覧ページ構造が変わった可能性があります。');
-        }
-
-        return $urls;
+        parent::__construct($fetchHtml, SiteName::Japan, self::LIST_URL, Encoding::EUC_JP, '#body > ul li');
     }
 
-    /**
-     * @return Collection<int,string>
-     */
-    private function getTargetUrls(): Collection
+    #[\Override]
+    protected function selectUrls(Collection $hrefs): Collection
     {
-        $response = ($this->fetchHtml)(self::LIST_URL, Encoding::EUC_JP);
-        $urls = $response
-            ->filter('#body > ul li')
-            ->each(fn (Crawler $crawler): ?string => $crawler->filter('a')->attr('href'));
-
-        return collect($urls)->filter(fn ($url): bool => is_string($url));
+        return $hrefs
+            ->map(fn (string $url): string => $this->toFullUrl($url))
+            ->filter(fn (string $url): bool => $this->filter($url));
     }
 
     /**

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Actions\Extract\Twitrans;
 
-use App\Actions\Extract\Twitrans\ExtractLastModified;
+use App\Actions\Extract\Wiki\ExtractLastModified;
 use App\Models\RawPage;
 use Carbon\CarbonImmutable;
 use Tests\Feature\TestCase;

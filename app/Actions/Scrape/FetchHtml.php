@@ -37,7 +37,9 @@ final readonly class FetchHtml
             $html = $fromEncoding === Encoding::UTF_8
                 ? $result->body()
                 : mb_convert_encoding((string) $result->body(), Encoding::UTF_8->value, $fromEncoding->value);
-            Cache::put($key, $html, $this->lifetimeSeconds);
+            if ($this->useCache) {
+                Cache::put($key, $html, $this->lifetimeSeconds);
+            }
         }
 
         $crawler = app(Crawler::class);

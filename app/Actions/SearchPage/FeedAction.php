@@ -9,6 +9,8 @@ use Illuminate\Database\Eloquent\Collection;
 
 final class FeedAction
 {
+    public const int MAX_ITEMS = 50;
+
     /**
      * @return Collection<int,Page>
      */
@@ -17,7 +19,7 @@ final class FeedAction
         return Page::query()
             ->with('paks')
             ->orderBy('last_modified', 'desc')
-            ->limit(50)
+            ->limit(self::MAX_ITEMS)
             ->get();
     }
 }
