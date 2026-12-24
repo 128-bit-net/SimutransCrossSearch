@@ -20,13 +20,22 @@
         box.hidden = false;
     };
 
+    // 入力中の条件は URL に入っているが、page は前の検索のもの。残すと新しい条件の途中のページが開く。
+    const firstPageUrl = () => {
+        const url = new URL(location.href);
+        url.searchParams.delete('page');
+        // # が付いたままだと、URL が同じときに読み直されない。
+        url.hash = '';
+
+        return url;
+    };
+
     button.addEventListener('click', () => retry?.());
 
     Livewire.interceptRequest(({ request, onSend, onError, onFailure }) => {
         // 失敗した操作（検索・リセット）をそのままやり直す。入力中の条件は Livewire が持っている。
-        const resend = () => request.messages.forEach((requestMessage) => requestMessage.actions.forEach(
-            (action) => action.component.$wire.call(action.name, ...action.params)
-        ));
+        const failedActions = () => [...request.messages].flatMap((requestMessage) => [...requestMessage.actions]);
+        const resend = () => failedActions().forEach((action) => action.component.$wire.call(action.name, ...action.params));
 
         onSend(() => {
             // 「もう一度」を押した直後にボタンが消えて、キーボードの位置が先頭へ戻るのを防ぐ。
@@ -43,8 +52,12 @@
             preventDefault();
 
             if (response.status === 419) {
-                // 条件は URL に入っているので、再読み込みしても残る。
-                show('ページを開いてから時間が経ったため、検索できませんでした。', '再読み込みして検索する', () => location.reload());
+                const isReset = failedActions().some((action) => action.name === 'clear');
+                show(
+                    'ページを開いてから時間が経ったため、検索できませんでした。',
+                    isReset ? '再読み込みしてリセットする' : '再読み込みして検索する',
+                    () => location.assign(isReset ? '/' : firstPageUrl()),
+                );
             } else {
                 show('サーバーで問題が起きて、検索できませんでした。少し待ってから、もう一度お試しください。', 'もう一度試す', resend);
             }
