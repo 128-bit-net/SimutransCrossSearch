@@ -145,7 +145,7 @@ php artisan app:extract [name]
 ```
 
 -   raw_pages からデータ抽出して pages に保存
--   実行: 毎日 3:00（自動）
+-   実行: 毎日、`app:scrape` が終わった後（自動）
 
 ### Notion 同期
 
