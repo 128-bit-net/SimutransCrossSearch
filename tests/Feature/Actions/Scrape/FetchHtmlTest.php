@@ -60,6 +60,21 @@ final class FetchHtmlTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_stores_html_in_cache_only_when_enabled(): void
+    {
+        $url = 'https://example.com/store';
+
+        Http::fake([
+            $url => Http::response('<html><body>Stored</body></html>', 200),
+        ]);
+
+        (new FetchHtml(retryTimes: 1, sleepMilliseconds: 1, useCache: false))($url, Encoding::UTF_8);
+        $this->assertFalse(Cache::has('url:'.$url));
+
+        (new FetchHtml(retryTimes: 1, sleepMilliseconds: 1, useCache: true))($url, Encoding::UTF_8);
+        $this->assertTrue(Cache::has('url:'.$url));
+    }
+
     public function test_throws_on_non_2xx_response_instead_of_returning_error_body(): void
     {
         $url = 'https://example.com/not-found';
