@@ -68,8 +68,10 @@ final class HandlerFailureTest extends TestCase
 
     public function test_keeps_throwing_while_the_portal_database_is_broken(): void
     {
-        $this->createRawPage($this->createPortalArticle('記事A'));
-        $this->createRawPage($this->createPortalArticle('記事B'));
+        foreach (['記事A', '記事B', '記事C', '記事D', '記事E'] as $title) {
+            $this->createRawPage($this->createPortalArticle($title));
+        }
+
         Schema::connection('portal')->drop('articles');
 
         $handler = app(Handler::class);
@@ -78,7 +80,7 @@ final class HandlerFailureTest extends TestCase
             $this->assertThrows(
                 fn () => $handler(new NullLogger),
                 RuntimeException::class,
-                'portal: 抽出の大半が失敗しました（成功 0 件、失敗 2 件、想定内の失敗 0 件）',
+                'portal: 抽出の大半が失敗しました（成功 0 件、失敗 5 件、想定内の失敗 0 件）',
             );
         }
     }
@@ -93,12 +95,14 @@ final class HandlerFailureTest extends TestCase
         $handler(new NullLogger);
 
         // pages.title に入りきらず、保存に失敗する記事。
-        $this->createRawPage($this->createPortalArticle(str_repeat('長', 300)));
+        foreach (['長', '永', '超', '巨', '大'] as $character) {
+            $this->createRawPage($this->createPortalArticle(str_repeat($character, 300)));
+        }
 
         $this->assertThrows(
             fn () => $handler(new NullLogger),
             RuntimeException::class,
-            'portal: 抽出の大半が失敗しました（成功 0 件、失敗 1 件、想定内の失敗 0 件）',
+            'portal: 抽出の大半が失敗しました（成功 0 件、失敗 5 件、想定内の失敗 0 件）',
         );
     }
 

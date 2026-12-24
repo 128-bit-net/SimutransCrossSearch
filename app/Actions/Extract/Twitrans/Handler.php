@@ -29,7 +29,7 @@ final readonly class Handler implements HandlerInterface
     #[\Override]
     public function __invoke(LoggerInterface $logger): void
     {
-        $failureTally = new FailureTally(SiteName::Twitrans, '抽出');
+        $failureTally = new FailureTally(SiteName::Twitrans, '抽出', FailureTally::MIN_UPDATE_ATTEMPTS);
 
         ($this->chunkRawPages)(SiteName::Twitrans, function (Collection $rawPages) use ($logger, $failureTally): void {
             /**

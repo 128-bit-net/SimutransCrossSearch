@@ -62,6 +62,17 @@ final class FailureTallyTest extends TestCase
         );
     }
 
+    public function test_does_not_judge_until_enough_updates_were_tried(): void
+    {
+        $failureTally = new FailureTally(SiteName::Japan, '抽出', FailureTally::MIN_UPDATE_ATTEMPTS);
+        $failureTally->fail(new LogicException('failure'), FailureTally::MIN_UPDATE_ATTEMPTS - 1);
+        $failureTally->throwIfMostlyFailed(new NullLogger);
+
+        $failureTally->fail(new LogicException('failure'));
+
+        $this->assertThrows(fn () => $failureTally->throwIfMostlyFailed(new NullLogger), RuntimeException::class);
+    }
+
     public function test_message_does_not_include_the_message_of_the_original_failure(): void
     {
         $failureTally = new FailureTally(SiteName::Portal, '収集');

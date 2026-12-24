@@ -30,7 +30,7 @@ final readonly class Handler implements HandlerInterface
     #[\Override]
     public function __invoke(LoggerInterface $logger): void
     {
-        $failureTally = new FailureTally(SiteName::Portal, '抽出');
+        $failureTally = new FailureTally(SiteName::Portal, '抽出', FailureTally::MIN_UPDATE_ATTEMPTS);
         // 公開終了は更新の無い日にも起きるので、抽出とは分けて、見つかった記事全体との割合で判定する。
         $lookupTally = new FailureTally(SiteName::Portal, '記事の参照');
 

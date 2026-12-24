@@ -18,6 +18,15 @@ use Throwable;
 final class FailureTally
 {
     /**
+     * 更新のあった記事だけを数えるときに、判定に使う最少の件数。
+     *
+     * 更新の少ない日は、いつも抽出に失敗する記事が1件あるだけで「成功0件」になる。それで毎日
+     * 鳴ると警報が無視されるので、件数が少ない日は判定しない。構造が変わって全滅したときは、
+     * 失敗した記事が翌日以降も試されて溜まるので、数日のうちにこの件数を超えて鳴る。
+     */
+    public const int MIN_UPDATE_ATTEMPTS = 5;
+
+    /**
      * 失敗がこの割合を超えたら「大半が失敗」とみなす。
      *
      * 一時的な通信エラーや書式の崩れた記事による失敗は、毎日あっても一部にとどまる。一方、
@@ -37,6 +46,7 @@ final class FailureTally
     public function __construct(
         private readonly SiteName $siteName,
         private readonly string $process,
+        private readonly int $minAttempts = 1,
     ) {}
 
     public function succeed(int $count = 1): void
@@ -81,6 +91,10 @@ final class FailureTally
 
     private function isMostlyFailed(): bool
     {
+        if ($this->succeeded + $this->failed + $this->expected < $this->minAttempts) {
+            return false;
+        }
+
         return $this->succeeded === 0
             || $this->failed / ($this->succeeded + $this->failed) > self::MAX_FAILURE_RATIO;
     }

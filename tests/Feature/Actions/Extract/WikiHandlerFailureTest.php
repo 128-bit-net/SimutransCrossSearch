@@ -35,8 +35,9 @@ final class WikiHandlerFailureTest extends TestCase
     {
         // 構造が変わっても読めるページが少し残っていて、「全部失敗」にはならない状況。
         $this->createRawPage($siteName, $urlPrefix.'Readable', '<div id="lastmodified">Last-modified: 2026-01-02 03:04:05 (金)</div>');
-        $this->createRawPage($siteName, $urlPrefix.'Changed1', '<div id="updated-at">2026-02-03</div>');
-        $this->createRawPage($siteName, $urlPrefix.'Changed2', '<div id="updated-at">2026-03-04</div>');
+        foreach (range(1, 5) as $day) {
+            $this->createRawPage($siteName, $urlPrefix.'Changed'.$day, sprintf('<div id="updated-at">2026-02-%02d</div>', $day));
+        }
 
         $handler = app($handlerClass);
 
@@ -46,7 +47,7 @@ final class WikiHandlerFailureTest extends TestCase
             $this->assertThrows(
                 fn () => $handler(new NullLogger),
                 RuntimeException::class,
-                sprintf('%s: 抽出の大半が失敗しました（成功 %d 件、失敗 2 件、想定内の失敗 0 件）', $siteName->value, $succeeded),
+                sprintf('%s: 抽出の大半が失敗しました（成功 %d 件、失敗 5 件、想定内の失敗 0 件）', $siteName->value, $succeeded),
             );
         }
     }
@@ -76,10 +77,17 @@ final class WikiHandlerFailureTest extends TestCase
         ]);
         $this->createRawPage($siteName, $urlPrefix.'NoLastModified', '');
 
+        // いつも失敗する少数の記事だけでは、更新の少ない日に鳴らない。
+        $handler(new NullLogger);
+
+        foreach (['A', 'B', 'C'] as $suffix) {
+            $this->createRawPage($siteName, $urlPrefix.'NoLastModified'.$suffix, '');
+        }
+
         $this->assertThrows(
             fn () => $handler(new NullLogger),
             RuntimeException::class,
-            $siteName->value.': 抽出の大半が失敗しました（成功 0 件、失敗 2 件、想定内の失敗 0 件）',
+            $siteName->value.': 抽出の大半が失敗しました（成功 0 件、失敗 5 件、想定内の失敗 0 件）',
         );
     }
 

@@ -49,14 +49,15 @@ final class ExtractCommandTest extends TestCase
     {
         $exceptionHandlerFake = Exceptions::fake();
         $this->createRawPage('Ok1', readable: true);
-        $this->createRawPage('Broken1', readable: false);
-        $this->createRawPage('Broken2', readable: false);
+        foreach (['Broken1', 'Broken2', 'Broken3', 'Broken4'] as $name) {
+            $this->createRawPage($name, readable: false);
+        }
 
         $this->artisan('app:extract')->assertFailed();
 
         $this->assertSame(self::LAST_EXTRACT, Cache::get('last_extract'));
         $exceptionHandlerFake->assertReportedCount(1);
-        $exceptionHandlerFake->assertReported(fn (RuntimeException $runtimeException): bool => str_contains($runtimeException->getMessage(), 'japan: 抽出の大半が失敗しました（成功 1 件、失敗 2 件'));
+        $exceptionHandlerFake->assertReported(fn (RuntimeException $runtimeException): bool => str_contains($runtimeException->getMessage(), 'japan: 抽出の大半が失敗しました（成功 1 件、失敗 4 件'));
     }
 
     private function createRawPage(string $name, bool $readable): void
