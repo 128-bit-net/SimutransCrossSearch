@@ -10,6 +10,7 @@ use App\Enums\SiteName;
 use App\Livewire\Attributes\UrlOnLoad;
 use App\Models\Page;
 use App\Rules\MaxSearchWords;
+use App\Support\KeywordHighlighter;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Contracts\View\View;
 use Illuminate\Pagination\Paginator;
@@ -132,6 +133,12 @@ final class Pages extends Component
             'paks' => $this->normalizedPaks(),
             'sites' => $this->normalizedSites(),
         ]);
+    }
+
+    #[Computed]
+    public function highlighter(): KeywordHighlighter
+    {
+        return new KeywordHighlighter($this->keyword);
     }
 
     /**
