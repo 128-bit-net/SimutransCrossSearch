@@ -8,12 +8,16 @@ use App\Actions\Scrape\HandlerInterface;
 use App\Actions\Scrape\Portal\Handler;
 use App\Actions\Scrape\ScrapeAction;
 use App\Enums\SiteName;
+use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Sleep;
+use Monolog\Handler\TestHandler;
+use Monolog\Logger;
+use Monolog\LogRecord;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use Tests\Feature\TestCase;
@@ -130,5 +134,30 @@ final class ScrapeActionTest extends TestCase
 
         $exceptionHandlerFake->assertReportedCount(1);
         $exceptionHandlerFake->assertReported(fn (RequestException $requestException): bool => $requestException->response->status() === 404);
+    }
+
+    public function test_first_failure_is_rethrown_even_when_reporting_the_others_fails(): void
+    {
+        // Discord への通知が失敗したときは、report() 自体が例外を投げる。
+        $mock = \Mockery::mock(ExceptionHandler::class);
+        $mock->shouldReceive('report')->twice()->andThrow(new \RuntimeException('discord is down'));
+        $this->app->instance(ExceptionHandler::class, $mock);
+
+        foreach (['Japan', 'Twitrans', 'Portal'] as $site) {
+            $handler = \Mockery::mock(HandlerInterface::class);
+            $handler->shouldReceive('__invoke')->once()->andThrow(new \RuntimeException($site.' is broken'));
+            $this->app->instance(sprintf('App\Actions\Scrape\%s\Handler', $site), $handler);
+        }
+
+        $testHandler = new TestHandler;
+
+        $this->assertThrows(
+            fn () => app(ScrapeAction::class)(null, new Logger('test', [$testHandler])),
+            \RuntimeException::class,
+            'Japan is broken',
+        );
+
+        $notReported = array_filter($testHandler->getRecords(), fn (LogRecord $logRecord): bool => $logRecord->message === 'report failed');
+        $this->assertCount(2, $notReported);
     }
 }

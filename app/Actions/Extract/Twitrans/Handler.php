@@ -41,7 +41,8 @@ final readonly class Handler implements HandlerInterface
                     $lastModiefied = ($this->extractLastModified)($rawPage);
                     // pageがない
                     // pageがあって更新有り
-                    if (! $rawPage->page || $this->needUpdate($rawPage->page, $lastModiefied)) {
+                    $needsExtract = ! $rawPage->page || $this->needUpdate($rawPage->page, $lastModiefied);
+                    if ($needsExtract) {
                         $contents = ($this->extractContents)($rawPage);
                         ($this->updateOrCreatePageWithPaks)(
                             $rawPage,
@@ -53,7 +54,10 @@ final readonly class Handler implements HandlerInterface
                     }
 
                     $this->markExtractFailed->clear($rawPage);
-                    $failureTally->succeed();
+                    // 更新が無くて飛ばした分は数えない。数えると、更新分が全滅しても変更なしの件数で薄まる。
+                    if ($needsExtract) {
+                        $failureTally->succeed();
+                    }
                 } catch (\Throwable $th) {
                     ($this->markExtractFailed)($logger, $rawPage, $th);
                     $failureTally->fail($th);

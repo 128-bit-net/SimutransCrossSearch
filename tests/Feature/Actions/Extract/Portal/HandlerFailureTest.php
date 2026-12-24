@@ -59,7 +59,7 @@ final class HandlerFailureTest extends TestCase
         $this->assertThrows(
             fn () => $handler(new NullLogger),
             RuntimeException::class,
-            'portal: 抽出の大半が失敗しました（成功 1 件、失敗 2 件、想定内の失敗 0 件）',
+            'portal: 記事の参照の大半が失敗しました（成功 1 件、失敗 2 件、想定内の失敗 0 件）',
         );
 
         // 翌日は「前からの公開終了」になるので鳴らない。
@@ -81,6 +81,42 @@ final class HandlerFailureTest extends TestCase
                 'portal: 抽出の大半が失敗しました（成功 0 件、失敗 2 件、想定内の失敗 0 件）',
             );
         }
+    }
+
+    public function test_unchanged_articles_do_not_hide_that_every_update_failed(): void
+    {
+        foreach (['変更なしA', '変更なしB', '変更なしC'] as $title) {
+            $this->createRawPage($this->createPortalArticle($title));
+        }
+
+        $handler = app(Handler::class);
+        $handler(new NullLogger);
+
+        // pages.title に入りきらず、保存に失敗する記事。
+        $this->createRawPage($this->createPortalArticle(str_repeat('長', 300)));
+
+        $this->assertThrows(
+            fn () => $handler(new NullLogger),
+            RuntimeException::class,
+            'portal: 抽出の大半が失敗しました（成功 0 件、失敗 1 件、想定内の失敗 0 件）',
+        );
+    }
+
+    public function test_one_article_unpublished_on_a_day_without_updates_is_not_a_failure(): void
+    {
+        $articles = [];
+        foreach (['A', 'B', 'C'] as $title) {
+            $articles[] = $this->createPortalArticle($title);
+            $this->createRawPage(end($articles));
+        }
+
+        $handler = app(Handler::class);
+        $handler(new NullLogger);
+
+        $this->unpublish($articles[0]);
+        $handler(new NullLogger);
+
+        $this->assertSame(1, RawPage::query()->whereNotNull('extract_failed_at')->count());
     }
 
     /**

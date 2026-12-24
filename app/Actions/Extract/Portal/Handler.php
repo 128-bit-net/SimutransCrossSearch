@@ -31,8 +31,10 @@ final readonly class Handler implements HandlerInterface
     public function __invoke(LoggerInterface $logger): void
     {
         $failureTally = new FailureTally(SiteName::Portal, '抽出');
+        // 公開終了は更新の無い日にも起きるので、抽出とは分けて、見つかった記事全体との割合で判定する。
+        $lookupTally = new FailureTally(SiteName::Portal, '記事の参照');
 
-        ($this->chunkRawPages)(SiteName::Portal, function (Collection $rawPages) use ($logger, $failureTally): void {
+        ($this->chunkRawPages)(SiteName::Portal, function (Collection $rawPages) use ($logger, $failureTally, $lookupTally): void {
             /**
              * @var Collection<int,RawPage> $rawPages
              */
@@ -40,11 +42,13 @@ final readonly class Handler implements HandlerInterface
                 try {
                     $logger->info('try', [$rawPage->url]);
                     $article = ($this->findArticle)($this->getPortalArticleId($rawPage));
+                    $lookupTally->succeed();
                     /** @var CarbonImmutable */
                     $lastModiefied = $article->modified_at;
                     // pageがない
                     // pageがあって更新有り
-                    if (! $rawPage->page || $this->needUpdate($rawPage->page, $lastModiefied)) {
+                    $needsExtract = ! $rawPage->page || $this->needUpdate($rawPage->page, $lastModiefied);
+                    if ($needsExtract) {
                         $contents = ($this->extractContents)($article);
                         ($this->updateOrCreatePageWithPaks)(
                             $rawPage,
@@ -56,7 +60,10 @@ final readonly class Handler implements HandlerInterface
                     }
 
                     $this->markExtractFailed->clear($rawPage);
-                    $failureTally->succeed();
+                    // 更新が無くて飛ばした分は数えない。数えると、更新分が全滅しても変更なしの件数で薄まる。
+                    if ($needsExtract) {
+                        $failureTally->succeed();
+                    }
                 } catch (ModelNotFoundException $exception) {
                     // 公開終了した記事の RawPage は残るので、毎日ここに来る。前回も失敗していた分は
                     // 想定内とし、警報が鳴り続けないようにする。新しく見つからなくなった分は数えるので、
@@ -64,9 +71,9 @@ final readonly class Handler implements HandlerInterface
                     $alreadyFailed = $rawPage->extract_failed_at !== null;
                     ($this->markExtractFailed)($logger, $rawPage, $exception);
                     if ($alreadyFailed) {
-                        $failureTally->failAsExpected($exception);
+                        $lookupTally->failAsExpected($exception);
                     } else {
-                        $failureTally->fail($exception);
+                        $lookupTally->fail($exception);
                     }
                 } catch (\Throwable $th) {
                     ($this->markExtractFailed)($logger, $rawPage, $th);
@@ -75,6 +82,7 @@ final readonly class Handler implements HandlerInterface
             }
         });
 
+        $lookupTally->throwIfMostlyFailed($logger);
         $failureTally->throwIfMostlyFailed($logger);
     }
 

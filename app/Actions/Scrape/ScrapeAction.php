@@ -29,10 +29,14 @@ final readonly class ScrapeAction
 
         // 全サイトを試行した後で最初の失敗を投げ直し、呼び出し元(ScrapeCommand)の report()/終了コード/
         // last_crawl 更新スキップを働かせる。投げ直せるのは1件だけなので、残りはここで report() する。
-        // report() 自体が通知先の障害で失敗しうるため、ループの中では呼ばない。
+        // report() 自体が通知先の障害で失敗しうるため、サイトのループの中では呼ばず、失敗しても最初の1件は必ず投げ直す。
         $firstFailure = array_shift($failures);
         foreach ($failures as $failure) {
-            report($failure);
+            try {
+                report($failure);
+            } catch (\Throwable $th) {
+                $logger->error('report failed', [$th]);
+            }
         }
 
         if ($firstFailure instanceof \Throwable) {

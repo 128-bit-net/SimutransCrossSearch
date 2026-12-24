@@ -41,13 +41,46 @@ final class WikiHandlerFailureTest extends TestCase
         $handler = app($handlerClass);
 
         // 2回目は全件に extract_failed_at が付いているが、公開終了とは違うので鳴り続ける。
-        foreach (['1日目', '2日目'] as $day) {
+        // 読めるページは2日目には更新が無く、成功に数えない。
+        foreach (['1日目' => 1, '2日目' => 0] as $succeeded) {
             $this->assertThrows(
                 fn () => $handler(new NullLogger),
                 RuntimeException::class,
-                $siteName->value.': 抽出の大半が失敗しました（成功 1 件、失敗 2 件、想定内の失敗 0 件）',
+                sprintf('%s: 抽出の大半が失敗しました（成功 %d 件、失敗 2 件、想定内の失敗 0 件）', $siteName->value, $succeeded),
             );
         }
+    }
+
+    /**
+     * @param  class-string<HandlerInterface>  $handlerClass
+     */
+    #[DataProvider('wikis')]
+    public function test_unchanged_pages_do_not_hide_that_every_update_failed(SiteName $siteName, string $handlerClass, string $urlPrefix): void
+    {
+        $lastModified = '<div id="lastmodified">Last-modified: 2026-01-02 03:04:05 (金)</div>';
+        foreach (['Unchanged1', 'Unchanged2', 'Unchanged3'] as $name) {
+            $this->createRawPage($siteName, $urlPrefix.$name, $lastModified);
+        }
+
+        $handler = app($handlerClass);
+        $handler(new NullLogger);
+
+        // 更新が1件も無い日は、成功が0件でも失敗ではない。
+        $handler(new NullLogger);
+
+        // 本文の要素が無いページと、最終更新日を読めないページ。
+        RawPage::factory()->create([
+            'site_name' => $siteName,
+            'url' => $urlPrefix.'NoBody',
+            'html' => '<html><head><title>題名</title></head><body>'.$lastModified.'</body></html>',
+        ]);
+        $this->createRawPage($siteName, $urlPrefix.'NoLastModified', '');
+
+        $this->assertThrows(
+            fn () => $handler(new NullLogger),
+            RuntimeException::class,
+            $siteName->value.': 抽出の大半が失敗しました（成功 0 件、失敗 2 件、想定内の失敗 0 件）',
+        );
     }
 
     private function createRawPage(SiteName $siteName, string $url, string $lastModified): void
