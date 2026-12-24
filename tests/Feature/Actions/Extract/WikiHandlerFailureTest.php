@@ -1,0 +1,61 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Actions\Extract;
+
+use App\Actions\Extract\HandlerInterface;
+use App\Actions\Extract\Japan\Handler as JapanHandler;
+use App\Actions\Extract\Twitrans\Handler as TwitransHandler;
+use App\Enums\SiteName;
+use App\Models\RawPage;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Psr\Log\NullLogger;
+use RuntimeException;
+use Tests\Feature\TestCase;
+
+final class WikiHandlerFailureTest extends TestCase
+{
+    /**
+     * @return array<string,array{SiteName,class-string<HandlerInterface>,string}>
+     */
+    public static function wikis(): array
+    {
+        return [
+            '日本語wiki' => [SiteName::Japan, JapanHandler::class, 'https://japanese.simutrans.com:443/index.php?Addon128%2F'],
+            '実験室' => [SiteName::Twitrans, TwitransHandler::class, 'https://wikiwiki.jp/twitrans/addon/pak128/'],
+        ];
+    }
+
+    /**
+     * @param  class-string<HandlerInterface>  $handlerClass
+     */
+    #[DataProvider('wikis')]
+    public function test_keeps_throwing_until_the_structure_change_is_handled(SiteName $siteName, string $handlerClass, string $urlPrefix): void
+    {
+        // 構造が変わっても読めるページが少し残っていて、「全部失敗」にはならない状況。
+        $this->createRawPage($siteName, $urlPrefix.'Readable', '<div id="lastmodified">Last-modified: 2026-01-02 03:04:05 (金)</div>');
+        $this->createRawPage($siteName, $urlPrefix.'Changed1', '<div id="updated-at">2026-02-03</div>');
+        $this->createRawPage($siteName, $urlPrefix.'Changed2', '<div id="updated-at">2026-03-04</div>');
+
+        $handler = app($handlerClass);
+
+        // 2回目は全件に extract_failed_at が付いているが、公開終了とは違うので鳴り続ける。
+        foreach (['1日目', '2日目'] as $day) {
+            $this->assertThrows(
+                fn () => $handler(new NullLogger),
+                RuntimeException::class,
+                $siteName->value.': 抽出の大半が失敗しました（成功 1 件、失敗 2 件、想定内の失敗 0 件）',
+            );
+        }
+    }
+
+    private function createRawPage(SiteName $siteName, string $url, string $lastModified): void
+    {
+        RawPage::factory()->create([
+            'site_name' => $siteName,
+            'url' => $url,
+            'html' => '<html><head><title>題名</title></head><body><div id="body">本文</div><div id="content">本文</div>'.$lastModified.'</body></html>',
+        ]);
+    }
+}

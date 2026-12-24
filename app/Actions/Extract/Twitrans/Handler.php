@@ -8,6 +8,7 @@ use App\Actions\Extract\ChunkRawPages;
 use App\Actions\Extract\HandlerInterface;
 use App\Actions\Extract\MarkExtractFailed;
 use App\Actions\Extract\UpdateOrCreatePageWithPaks;
+use App\Actions\FailureTally;
 use App\Enums\SiteName;
 use App\Models\Page;
 use App\Models\RawPage;
@@ -28,7 +29,9 @@ final readonly class Handler implements HandlerInterface
     #[\Override]
     public function __invoke(LoggerInterface $logger): void
     {
-        ($this->chunkRawPages)(SiteName::Twitrans, function (Collection $rawPages) use ($logger): void {
+        $failureTally = new FailureTally(SiteName::Twitrans, '抽出');
+
+        ($this->chunkRawPages)(SiteName::Twitrans, function (Collection $rawPages) use ($logger, $failureTally): void {
             /**
              * @var Collection<int,RawPage> $rawPages
              */
@@ -50,11 +53,15 @@ final readonly class Handler implements HandlerInterface
                     }
 
                     $this->markExtractFailed->clear($rawPage);
+                    $failureTally->succeed();
                 } catch (\Throwable $th) {
                     ($this->markExtractFailed)($logger, $rawPage, $th);
+                    $failureTally->fail($th);
                 }
             }
         });
+
+        $failureTally->throwIfMostlyFailed($logger);
     }
 
     private function needUpdate(Page $page, CarbonImmutable $lastModiefied): bool

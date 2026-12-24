@@ -17,6 +17,7 @@
 | A3 | 同一 RawPage に extract を再実行しても Page 重複が出ない（冪等） | Preventive（`pages_url_unique` + HasOne） | 2（`Extract/UpdateOrCreatePageTest`） | 🟢 OK | — | 2026-06-22 |
 | A4 | 抽出失敗時にスクレイプ済データ（RawPage）を破壊しない | Preventive（`MarkExtractFailed`：削除せず `extract_failed_at` で隔離、成功時にクリア。`extract_failed_at` に index 追加済み） | 4（`MarkExtractFailedTest`×3 + `HandlerIsolationTest`） | 🟢 OK | — | 2026-06-22 |
 | A5 | 同一 URL の重複行を作らない | Preventive（DB 一意制約） | 2（`Models/UrlUniqueConstraintTest`） | 🟢 OK | — | 2026-06-22 |
+| A6 | 収集・抽出の全滅や大半の失敗に気づける（成功扱いにして「最終更新」を進めない） | Detective（一覧0件は3サイトとも例外。個別の失敗は `FailureTally` がサイトごとに数え、過半数または成功0件なら例外にし、A1 の経路で `report()`/終了コード/「最終更新」へ反映。前から公開終了の Portal 記事は割合に数えない。通知が Discord に届くかは `LOG_STACK` の設定による） | 15（`FailureTallyTest`×2 + `Scrape/Twitrans/FindUrlsTest` + `Scrape/Portal/AllUrlTest` + 各サイトの `HandlerFailureTest`・`WikiHandlerFailureTest`×8 + `ScrapeCommandTest` + `ExtractCommandTest` + `Logging/ConvertDiscordTest`） | 🟢 OK | — | 2026-12-24（実験室の一覧0件と、個別ページ・抽出の全滅が成功扱いで、通知も出ていなかった） |
 
 ## B. Notion 同期
 

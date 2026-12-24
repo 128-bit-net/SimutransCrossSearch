@@ -8,10 +8,12 @@ use App\Actions\Extract\ChunkRawPages;
 use App\Actions\Extract\HandlerInterface;
 use App\Actions\Extract\MarkExtractFailed;
 use App\Actions\Extract\UpdateOrCreatePageWithPaks;
+use App\Actions\FailureTally;
 use App\Enums\SiteName;
 use App\Models\Page;
 use App\Models\RawPage;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Collection;
 use Psr\Log\LoggerInterface;
 
@@ -28,7 +30,9 @@ final readonly class Handler implements HandlerInterface
     #[\Override]
     public function __invoke(LoggerInterface $logger): void
     {
-        ($this->chunkRawPages)(SiteName::Portal, function (Collection $rawPages) use ($logger): void {
+        $failureTally = new FailureTally(SiteName::Portal, '抽出');
+
+        ($this->chunkRawPages)(SiteName::Portal, function (Collection $rawPages) use ($logger, $failureTally): void {
             /**
              * @var Collection<int,RawPage> $rawPages
              */
@@ -52,11 +56,26 @@ final readonly class Handler implements HandlerInterface
                     }
 
                     $this->markExtractFailed->clear($rawPage);
+                    $failureTally->succeed();
+                } catch (ModelNotFoundException $exception) {
+                    // 公開終了した記事の RawPage は残るので、毎日ここに来る。前回も失敗していた分は
+                    // 想定内とし、警報が鳴り続けないようにする。新しく見つからなくなった分は数えるので、
+                    // 一度に大量に消えたとき（参照先の異常など）は気づける。
+                    $alreadyFailed = $rawPage->extract_failed_at !== null;
+                    ($this->markExtractFailed)($logger, $rawPage, $exception);
+                    if ($alreadyFailed) {
+                        $failureTally->failAsExpected($exception);
+                    } else {
+                        $failureTally->fail($exception);
+                    }
                 } catch (\Throwable $th) {
                     ($this->markExtractFailed)($logger, $rawPage, $th);
+                    $failureTally->fail($th);
                 }
             }
         });
+
+        $failureTally->throwIfMostlyFailed($logger);
     }
 
     private function needUpdate(Page $page, CarbonImmutable $lastModiefied): bool
