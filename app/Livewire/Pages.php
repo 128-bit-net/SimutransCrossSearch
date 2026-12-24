@@ -7,6 +7,7 @@ namespace App\Livewire;
 use App\Actions\SearchPage\SearchAction;
 use App\Enums\PakFilter;
 use App\Enums\SiteName;
+use App\Livewire\Attributes\UrlOnLoad;
 use App\Models\Page;
 use App\Rules\MaxSearchWords;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -14,7 +15,6 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
-use Livewire\Attributes\Url;
 use Livewire\Attributes\Validate;
 use Livewire\Component;
 use Livewire\Livewire;
@@ -26,16 +26,16 @@ final class Pages extends Component
     private const int MAX_KEYWORD_WORDS = 10;
 
     #[Validate(['string', 'max:'.self::MAX_KEYWORD_LENGTH, new MaxSearchWords(self::MAX_KEYWORD_WORDS)])]
-    #[Url]
+    #[UrlOnLoad]
     public string $keyword = '';
 
-    #[Url]
+    #[UrlOnLoad]
     public int $page = 1;
 
     /**
      * @var array<string|int,bool>
      */
-    #[Url]
+    #[UrlOnLoad]
     public array $paks = [
         PakFilter::Pak64->value => true,
         PakFilter::Pak128->value => true,
@@ -46,7 +46,7 @@ final class Pages extends Component
     /**
      * @var array<string,bool>
      */
-    #[Url]
+    #[UrlOnLoad]
     public array $sites = [
         SiteName::Japan->value => true,
         SiteName::Twitrans->value => true,
@@ -64,8 +64,8 @@ final class Pages extends Component
     {
         Paginator::currentPathResolver(fn (): string => Livewire::originalPath());
 
-        // #[Url]経由でハイドレートした配列の値は、真偽値ではなく文字列
-        // （JSが書く'true'/'false'、ページ送りが書く'1'/'0'）になる。チェックボックスの
+        // #[UrlOnLoad]経由でハイドレートした配列の値は、真偽値ではなく文字列
+        // （以前のURLの'true'/'false'、いまのURLの'1'/'0'）になる。チェックボックスの
         // 表示が実際の選択状態と食い違わないよう、ここで真偽値へ直す。
         $this->paks = $this->normalizedPaks();
         $this->sites = $this->normalizedSites();
@@ -92,7 +92,7 @@ final class Pages extends Component
     }
 
     /**
-     * ページネーションリンクは通常のURL遷移（`?page=N`）で行われ、`#[Url] $page` が
+     * ページネーションリンクは通常のURL遷移（`?page=N`）で行われ、`#[UrlOnLoad] $page` が
      * 「今何ページ目か」を表す唯一の状態源。検索条件（キーワード・pak・サイト）を
      * 変えたときは、ここで明示的に1ページ目へ戻す。
      */
@@ -117,7 +117,7 @@ final class Pages extends Component
             'keyword' => $this->keyword,
             'paks' => $this->selectedPaks(),
             'sites' => $this->selectedSites(),
-            // #[Url]は型不一致(TypeError)は弾くが、0以下の値はintとして許してしまうため、
+            // #[UrlOnLoad]は型不一致(TypeError)は弾くが、0以下の値はintとして許してしまうため、
             // ?page=-1 のような不正なURLでもここで1に丸める。
             'page' => max(1, $this->page),
         ]);

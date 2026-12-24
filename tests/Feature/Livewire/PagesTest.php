@@ -13,6 +13,7 @@ use App\Models\Pak;
 use App\Models\RawPage;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\DomCrawler\Crawler;
 use Tests\Feature\TestCase;
 
 final class PagesTest extends TestCase
@@ -45,6 +46,24 @@ final class PagesTest extends TestCase
             ->set('page', 3)
             ->call('onConditionUpdate')
             ->assertSet('page', 1);
+    }
+
+    public function test_changing_a_checkbox_searches_with_the_same_action_as_the_search_button(): void
+    {
+        $crawler = new Crawler(Livewire::test(Pages::class)->html());
+
+        // チェックは7つとも、変えるとすぐ検索する囲みの中にある。
+        $this->assertCount(7, $crawler->filter('input[type="checkbox"]'));
+        $this->assertCount(7, $crawler->filterXPath('//*[@*[name()="wire:change"]="onConditionUpdate"]//input[@type="checkbox"]'));
+    }
+
+    public function test_livewire_does_not_write_the_url_by_itself(): void
+    {
+        // URL と履歴は pages-history.blade.php がまとめて書く。Livewire も書くと、「戻る」が何回も要る。
+        $testable = Livewire::withQueryParams(['keyword' => 'bus', 'page' => '2'])->test(Pages::class);
+
+        $testable->assertSet('keyword', 'bus')->assertSet('page', 2);
+        $this->assertArrayNotHasKey('url', $testable->effects);
     }
 
     public function test_pagination_links_do_not_point_to_the_livewire_update_endpoint(): void
