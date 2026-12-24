@@ -1,6 +1,8 @@
 <div>
     @include('livewire.partials.pages-filter')
 
+    @include('livewire.partials.pages-history')
+
     @include('livewire.partials.pages-request-error')
 
     @include('livewire.partials.pages-status')

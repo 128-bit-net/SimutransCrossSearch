@@ -20,16 +20,6 @@
         box.hidden = false;
     };
 
-    // 入力中の条件は URL に入っているが、page は前の検索のもの。残すと新しい条件の途中のページが開く。
-    const firstPageUrl = () => {
-        const url = new URL(location.href);
-        url.searchParams.delete('page');
-        // # が付いたままだと、URL が同じときに読み直されない。
-        url.hash = '';
-
-        return url;
-    };
-
     button.addEventListener('click', () => retry?.());
 
     Livewire.interceptRequest(({ request, onSend, onError, onFailure }) => {
@@ -52,11 +42,15 @@
             preventDefault();
 
             if (response.status === 419) {
-                const isReset = failedActions().some((action) => action.name === 'clear');
+                const names = failedActions().map((action) => action.name);
+                const isReset = names.includes('clear');
+                // 条件を変えた検索は1ページ目から。「戻る」での取り直しは、戻した先のページのまま。
+                const page = names.includes('onConditionUpdate') ? 1 : $wire.page;
                 show(
                     'ページを開いてから時間が経ったため、検索できませんでした。',
                     isReset ? '再読み込みしてリセットする' : '再読み込みして検索する',
-                    () => location.assign(isReset ? '/' : firstPageUrl()),
+                    // URL は前の検索のものなので、画面で選んでいる条件から作り直す。
+                    () => location.assign(isReset ? '/' : window.searchUrl({ keyword: $wire.keyword, paks: $wire.paks, sites: $wire.sites, page })),
                 );
             } else if (response.status === 429) {
                 show('短い時間に検索が続いたため、いったん止めています。1分ほど待ってから、もう一度お試しください。', 'もう一度試す', resend);
