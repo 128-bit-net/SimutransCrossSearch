@@ -26,6 +26,7 @@ final class IndexPageStructureTest extends TestCase
             'Pakset のまとまり' => ['//*[@role="group"][@aria-label="Pakset"]//input[@type="checkbox"]', 4],
             '掲載サイトのまとまり' => ['//*[@role="group"][@aria-label="掲載サイト"]//input[@type="checkbox"]', 3],
             '案内文は警告ではない' => ['//*[@role="alert"][contains(., "Simutrans Japan")]', 0],
+            'フィードの案内' => ['//head/link[@rel="alternate"][@type="application/atom+xml"][contains(@href, "/feed")]', 1],
             '通信エラーの案内は最初は隠す' => ['//*[@id="request-error"][@role="alert"][@hidden]', 1],
         ];
     }
