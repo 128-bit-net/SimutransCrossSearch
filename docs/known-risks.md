@@ -45,6 +45,7 @@
 | D2 | 非公開コンテンツを検索/Feed に出さない | N/A（Page に公開状態の概念が無い） | — | — | 対象外（将来 status 列を足す場合は再評価） | 2026-06-22 |
 | D3 | API/Feed 応答に内部フィールドを含めない | Preventive（公開API廃止、Feed は `Page::toFeedItem()`） | 2（`RetiredPublicApiTest` + `PublicPageDataTest::test_feed_item_does_not_expose_internal_fields_or_raw_html`） | 🟢 OK | — | 2026-06-22 |
 | D4 | 半分書かれた Page 行を検索に見せない（原子性） | Preventive（`UpdateOrCreatePageWithPaks` が Page 更新 + Pak 同期を `DB::transaction()` で原子化。3 Handler すべてこれを使用） | 3（`Extract/UpdateOrCreatePageWithPaksTest`） | 🟢 OK | — | 2026-08-26（assurance-audit是正: 「DB::transaction が呼ばれたか」のモック確認と正常系コミットのみで、実際に途中失敗させてロールバックを確認するテストが無かった欠落を発見。`test_page_update_is_rolled_back_when_pak_sync_fails` を追加し、SyncPak/UpdateOrCreatePage が final のため実コードの契約違反経路で本物の失敗を起こしロールバックを検証） |
+| D5 | 大量の検索でサイト全体を遅くさせない | Preventive（検索は全文を走査するので、接続元（IP）ごとに1分60回まで。URL で開いた分と画面の操作を合わせて数え、超えたら 429。1回の送信に載せられる部品は1つ。フィードは対象外。限界: 多数の接続元から来る場合は防げない） | 3（`Http/SearchRateLimitTest`×3） | 🟢 OK | — | 2026-12-24 |
 
 <!--
 運用メモ:
