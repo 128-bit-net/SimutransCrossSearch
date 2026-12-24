@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Actions\Extract\Japan;
+namespace App\Actions\Extract\Wiki;
 
 use App\Actions\Extract\FailedExtractExpection;
 use App\Models\RawPage;

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Actions\Extract\Japan;
 
-use App\Actions\Extract\Japan\ExtractLastModified;
+use App\Actions\Extract\Wiki\ExtractLastModified;
 use App\Models\RawPage;
 use Carbon\CarbonImmutable;
 use Tests\Feature\TestCase;
