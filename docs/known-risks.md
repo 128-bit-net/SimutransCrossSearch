@@ -18,6 +18,7 @@
 | A4 | 抽出失敗時にスクレイプ済データ（RawPage）を破壊しない | Preventive（`MarkExtractFailed`：削除せず `extract_failed_at` で隔離、成功時にクリア。`extract_failed_at` に index 追加済み） | 4（`MarkExtractFailedTest`×3 + `HandlerIsolationTest`） | 🟢 OK | — | 2026-06-22 |
 | A5 | 同一 URL の重複行を作らない | Preventive（DB 一意制約） | 2（`Models/UrlUniqueConstraintTest`） | 🟢 OK | — | 2026-06-22 |
 | A6 | 収集・抽出の全滅や大半の失敗に気づける（成功扱いにして「最終更新」を進めない） | Detective（一覧0件は3サイトとも例外。個別の失敗は `FailureTally` がサイトごとに数え、過半数または成功0件なら例外にし、A1 の経路で `report()`/終了コード/「最終更新」へ反映。抽出では、更新が無くて飛ばした分は数えず、試した記事が5件に満たない日は判定しない（いつも失敗する少数の記事で毎日鳴らさないため）。Portal の公開終了は「記事の参照」として別に数え、前からの公開終了は割合に入れない。通知が Discord に届くかは `LOG_STACK` の設定による。限界: `extract_failed_at` は失敗の理由を持たないので、Portal の DB 障害の翌日に記事が大量に消えていると、前からの公開終了と区別できず見逃す） | 19（`FailureTallyTest`×3 + `Scrape/Twitrans/FindUrlsTest` + `Scrape/Portal/AllUrlTest` + 各サイトの `HandlerFailureTest`・`WikiHandlerFailureTest`×11 + `ScrapeCommandTest` + `ExtractCommandTest` + `Logging/ConvertDiscordTest`） | 🟢 OK | — | 2026-12-24（実験室の一覧0件と、個別ページ・抽出の全滅が成功扱いで、通知も出ていなかった） |
+| A7 | 収集した分を、その日のうちに抽出する | Preventive（抽出は時刻を決めず、収集のスケジュールが終わった後に続けて実行。収集が失敗した日も実行する。限界: `schedule:run` 自体が途中で止まった日や、収集が強制終了された日（サーバーの sh の動きによる）は、抽出されないことがある） | 4（`Console/ScheduleTest`×4） | 🟢 OK | — | 2026-12-24（収集が2時間を超えると、3:00 の抽出と重なっていた） |
 
 ## B. Notion 同期
 

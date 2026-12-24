@@ -149,7 +149,7 @@ php artisan app:notion-sync
 `routes/console.php`で定義されている自動実行タスク：
 
 -   **毎日 1:00**: `app:scrape` - サイトから HTML を取得
--   **毎日 3:00**: `app:extract` - HTML から情報を抽出
+-   **`app:scrape` が終わった後**: `app:extract` - HTML から情報を抽出
 -   **毎日 7:00**: `app:notion-sync` - Notion と同期
 
 スケジューラーを有効にするには、crontab に以下を追加：
