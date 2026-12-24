@@ -11,6 +11,17 @@ use MarvinLabs\DiscordLogger\Discord\Message;
 
 final class ConvertDiscord extends SimpleRecordConverter
 {
+    /**
+     * Discord の埋め込みの上限（題名256字、項目の値1024字、全体で6000字）。1つでも超えると
+     * 400 で拒否され、通知が届かない。説明はライブラリが2000字までに切るので、
+     * 項目を3つまでにすれば全体の上限にも収まる。
+     */
+    private const int MAX_EMBED_TITLE_LENGTH = 256;
+
+    private const int MAX_EMBED_FIELD_LENGTH = 1024;
+
+    private const int MAX_EMBED_FIELDS = 3;
+
     public function __construct(Repository $config, private readonly SecretScrubber $secretScrubber)
     {
         parent::__construct($config);
@@ -84,25 +95,30 @@ final class ConvertDiscord extends SimpleRecordConverter
 
         $embed
             ->color($this->getRecordColor($record))
-            ->title(sprintf(
+            ->title($this->limit(sprintf(
                 '[%s] %s: %s',
                 $record['datetime']->format('Y-m-d H:i:s'),
                 $record['level_name'],
                 array_shift($rawMessages),
-            ));
+            ), self::MAX_EMBED_TITLE_LENGTH));
 
         if ($rawMessages !== []) {
             $embed->description(implode("\n", $rawMessages));
         }
 
-        foreach ($record['context'] as $key => $value) {
+        foreach (array_slice($record['context'], 0, self::MAX_EMBED_FIELDS, true) as $key => $value) {
             if (! is_string($value) && ! is_numeric($value)) {
                 $value = json_encode($value);
             }
 
-            $embed->field((string) $key, (string) $value);
+            $embed->field((string) $key, $this->limit((string) $value, self::MAX_EMBED_FIELD_LENGTH));
         }
 
         $message->embed($embed);
+    }
+
+    private function limit(string $value, int $length): string
+    {
+        return mb_strimwidth($value, 0, $length, '...');
     }
 }

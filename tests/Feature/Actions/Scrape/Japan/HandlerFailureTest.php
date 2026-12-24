@@ -45,7 +45,12 @@ final class HandlerFailureTest extends TestCase
             new SleepBetweenRequests,
         );
 
-        $handler(new NullLogger);
+        // 1件だけの一覧でその1件が失敗したので「全部失敗」として投げられる。
+        $this->assertThrows(
+            fn () => $handler(new NullLogger),
+            \RuntimeException::class,
+            'japan: 収集の大半が失敗しました（成功 0 件、失敗 1 件、想定内の失敗 0 件）',
+        );
 
         $this->assertSame(0, RawPage::query()->count());
     }
@@ -71,7 +76,12 @@ final class HandlerFailureTest extends TestCase
             new SleepBetweenRequests,
         );
 
-        $handler(new NullLogger);
+        // 1件だけの一覧でその1件が失敗したので「全部失敗」として投げられる。
+        $this->assertThrows(
+            fn () => $handler(new NullLogger),
+            \RuntimeException::class,
+            'japan: 収集の大半が失敗しました（成功 0 件、失敗 1 件、想定内の失敗 0 件）',
+        );
 
         $this->assertSame(0, RawPage::query()->count());
     }

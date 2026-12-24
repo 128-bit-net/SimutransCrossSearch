@@ -71,7 +71,8 @@ PORTAL_DB_DATABASE=po
 NOTION_SECRET=your_notion_secret
 NOTION_DATABASE_ID=your_database_id
 
-# Discord通知（オプション）
+# Discord通知（オプション。LOG_STACK に discord を入れるとエラーが届く）
+LOG_STACK=daily,discord
 LOG_DISCORD_WEBHOOK_URL=your_discord_webhook
 ```
 

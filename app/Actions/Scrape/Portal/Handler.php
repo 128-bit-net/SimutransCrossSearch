@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Actions\Scrape\Portal;
 
+use App\Actions\FailureTally;
 use App\Actions\Scrape\BulkUpdateOrCreateRawPage;
 use App\Actions\Scrape\HandlerInterface;
 use App\Enums\SiteName;
@@ -21,6 +22,8 @@ final readonly class Handler implements HandlerInterface
     #[\Override]
     public function __invoke(LoggerInterface $logger): void
     {
+        $failureTally = new FailureTally(SiteName::Portal, '収集');
+
         foreach (($this->allUrl)()->chunk(100) as $urls) {
             $logger->info('Processing chunk', ['count' => count($urls)]);
 
@@ -31,12 +34,16 @@ final readonly class Handler implements HandlerInterface
                     SiteName::Portal,
                     ''
                 );
+                $failureTally->succeed(count($urls));
                 $logger->info('Chunk completed', ['count' => count($urls)]);
             } catch (\Throwable $th) {
                 $logger->error('Chunk failed', ['count' => count($urls), 'error' => $th->getMessage()]);
+                $failureTally->fail($th, count($urls));
             }
 
             Sleep::for(100)->millisecond();
         }
+
+        $failureTally->throwIfMostlyFailed($logger);
     }
 }

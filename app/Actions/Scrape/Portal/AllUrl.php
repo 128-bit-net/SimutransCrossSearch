@@ -16,8 +16,16 @@ final class AllUrl
      */
     public function __invoke(): Collection
     {
-        return Article::select('id')
+        $urls = Article::select('id')
             ->get()
             ->map(fn (Article $article): string => sprintf('%s/articles/%s', self::TOP_URL, $article->id));
+
+        // 公開中の記事が 1 件も無いことは通常ありえない。参照先の DB や公開状態の
+        // 持ち方が変わったのに静かに終わるのを防ぐ（Japan\FindUrls と同じ）。
+        if ($urls->isEmpty()) {
+            throw new \RuntimeException('Portal: 公開中の記事が 0 件です。Portal の DB の接続先か構造が変わった可能性があります。');
+        }
+
+        return $urls;
     }
 }
