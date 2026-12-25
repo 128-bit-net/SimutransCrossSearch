@@ -11,7 +11,7 @@ use Illuminate\Support\HtmlString;
  * 検索語に当たった所を `<mark>` で囲み、本文は最初に当たった所の前後を抜き出す。
  *
  * DB の検索は、大文字と小文字・全角と半角・ひらがなとカタカナを区別しないので、それに合わせる。
- * 濁点の有無や半角カナの違いで当たったものは見つけられず、強調なしで先頭から出す。
+ * 小さい仮名（ィとイ）やアクセント記号の違いで当たったものは見つけられず、強調なしで先頭から出す。
  */
 final readonly class KeywordHighlighter
 {
@@ -76,9 +76,9 @@ final readonly class KeywordHighlighter
     private function toPattern(string $word): string
     {
         return implode('', array_map(function (string $character): string {
-            $variants = array_unique([$character, ...array_map(fn (string $mode): string => mb_convert_kana($character, $mode), ['a', 'A', 'c', 'C'])]);
+            $variants = array_unique([$character, ...array_map(fn (string $mode): string => mb_convert_kana($character, $mode), ['a', 'A', 'c', 'C', 'k', 'h'])]);
 
             return '(?:'.implode('|', array_map(fn (string $variant): string => preg_quote($variant, '/'), $variants)).')';
-        }, mb_str_split($word)));
+        }, mb_str_split(mb_convert_kana($word, 'KV'))));
     }
 }
