@@ -7,6 +7,7 @@ namespace Tests\Feature\Actions\SearchPage;
 use App\Actions\SearchPage\SearchAction;
 use App\Enums\PakFilter;
 use App\Enums\PakSlug;
+use App\Enums\SearchOrder;
 use App\Enums\SiteName;
 use App\Models\Page;
 use App\Models\Pak;
@@ -290,9 +291,36 @@ final class SearchActionTest extends TestCase
         );
     }
 
-    private function createPage(string $title, string $text): Page
+    public function test_title_first_order_puts_pages_with_every_word_in_the_title_first(): void
     {
-        $page = Page::factory()->create(['site_name' => SiteName::Japan, 'title' => $title, 'text' => $text]);
+        $newest = $this->createPage('橋の作り方', '京急のバスも使う', '2026-12-04');
+        $oneWord = $this->createPage('京急の駅', 'バスの停留所', '2026-12-03');
+        $titleNew = $this->createPage('京急バス', '本文', '2026-12-02');
+        $titleOld = $this->createPage('ﾊﾞｽ 京急', '本文', '2026-12-01');
+        $similar = $this->createPage('京急パス', '京急のバス', '2026-11-30');
+
+        $this->assertSame(
+            [$titleNew->id, $titleOld->id, $newest->id, $oneWord->id, $similar->id],
+            $this->searchIds('京急 バス -船', order: SearchOrder::TitleFirst),
+        );
+        $this->assertSame(
+            [$newest->id, $oneWord->id, $titleNew->id, $titleOld->id, $similar->id],
+            $this->searchIds('京急 バス -船'),
+        );
+    }
+
+    public function test_title_first_order_without_a_word_to_find_is_newest_first(): void
+    {
+        $old = $this->createPage('bus', '本文', '2026-12-01');
+        $new = $this->createPage('train', '本文', '2026-12-02');
+
+        $this->assertSame([$new->id, $old->id], $this->searchIds('', order: SearchOrder::TitleFirst));
+        $this->assertSame([$new->id, $old->id], $this->searchIds('-ship', order: SearchOrder::TitleFirst));
+    }
+
+    private function createPage(string $title, string $text, string $lastModified = '2026-01-01'): Page
+    {
+        $page = Page::factory()->create(['site_name' => SiteName::Japan, 'title' => $title, 'text' => $text, 'last_modified' => $lastModified]);
         $page->paks()->attach($this->pak128);
 
         return $page;
@@ -302,12 +330,13 @@ final class SearchActionTest extends TestCase
      * @param  array<int,string>  $paks
      * @return array<int,int>
      */
-    private function searchIds(string $keyword, array $paks = ['128']): array
+    private function searchIds(string $keyword, array $paks = ['128'], SearchOrder $order = SearchOrder::Newest): array
     {
         return (new SearchAction)([
             'keyword' => $keyword,
             'sites' => array_column(SiteName::cases(), 'value'),
             'paks' => $paks,
+            'order' => $order,
         ])->pluck('id')->all();
     }
 }

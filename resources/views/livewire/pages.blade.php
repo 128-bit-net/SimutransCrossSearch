@@ -5,7 +5,11 @@
 
     @include('livewire.partials.pages-request-error')
 
-    @include('livewire.partials.pages-status')
+    <div class="flex flex-col gap-2 mt-2 sm:flex-row sm:items-center sm:justify-between">
+        @include('livewire.partials.pages-status')
+
+        @include('livewire.partials.pages-order')
+    </div>
 
     {{-- 条件が不正なときは検索しない。エラーと結果を並べると、どちらが正しいのか分からなくなる。 --}}
     @unless ($errors->has('keyword'))

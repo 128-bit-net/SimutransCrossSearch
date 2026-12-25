@@ -50,7 +50,7 @@
                     'ページを開いてから時間が経ったため、検索できませんでした。',
                     isReset ? '再読み込みしてリセットする' : '再読み込みして検索する',
                     // URL は前の検索のものなので、画面で選んでいる条件から作り直す。
-                    () => location.assign(isReset ? '/' : window.searchUrl({ keyword: $wire.keyword, paks: $wire.paks, sites: $wire.sites, page })),
+                    () => location.assign(isReset ? '/' : window.searchUrl({ keyword: $wire.keyword, paks: $wire.paks, sites: $wire.sites, sort: $wire.sort, page })),
                 );
             } else if (response.status === 429) {
                 show('短い時間に検索が続いたため、いったん止めています。1分ほど待ってから、もう一度お試しください。', 'もう一度試す', resend);
