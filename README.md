@@ -8,7 +8,7 @@ Simutrans のアドオンや Mod 情報を複数のサイトから収集し、�
 
 ## 機能
 
--   デイリーで日本語 wiki、実験室、ポータルのアドオンページを取得して検索インデックスを作成
+-   デイリーで日本語 wiki、ポータルのアドオンページを取得して検索インデックスを作成（実験室は収集を停止中。収集済みの記事は検索に出る）
 -   更新一覧の表示、検索（Livewire 使用）
 -   デイリーで入門サイトの新着一覧へ同期（Notion API）
 -   RSS フィード配信
@@ -120,12 +120,12 @@ php artisan serve
 ### スクレイピング関連
 
 ```bash
-# 全サイトからHTMLを取得してRawPageを更新
+# 停止中のサイト（ScrapeAction::PAUSED_SITES）を除く全サイトからHTMLを取得してRawPageを更新
 php artisan app:scrape
 
 # 特定サイトのみスクレイピング
 php artisan app:scrape japan    # 日本語wiki
-php artisan app:scrape twitrans # 実験室
+php artisan app:scrape twitrans # 実験室（停止中。いまは 403 で失敗する）
 php artisan app:scrape portal   # ポータル
 ```
 

@@ -53,7 +53,7 @@ final class ScrapeActionTest extends TestCase
             public function __invoke(LoggerInterface $logger): void {}
         });
 
-        $scrapeAction = app(ScrapeAction::class);
+        $scrapeAction = $this->scrapeActionWithoutPause();
         $scrapeAction(null, new NullLogger);
 
         // Verify JapanHandler was invoked by checking its specific HTTP request
@@ -79,6 +79,24 @@ final class ScrapeActionTest extends TestCase
         Http::assertNotSent(fn ($request): bool => str_contains((string) $request->url(), 'wikiwiki.jp/twitrans'));
     }
 
+    public function test_paused_site_is_skipped_only_when_no_site_is_given(): void
+    {
+        $invoked = [];
+        foreach (['Japan', 'Twitrans', 'Portal'] as $site) {
+            $handler = \Mockery::mock(HandlerInterface::class);
+            $handler->shouldReceive('__invoke')->andReturnUsing(function () use (&$invoked, $site): void {
+                $invoked[] = $site;
+            });
+            $this->app->instance(sprintf('App\Actions\Scrape\%s\Handler', $site), $handler);
+        }
+
+        app(ScrapeAction::class)(null, new NullLogger);
+        $this->assertSame(['Japan', 'Portal'], $invoked);
+
+        app(ScrapeAction::class)(SiteName::Twitrans, new NullLogger);
+        $this->assertSame(['Japan', 'Portal', 'Twitrans'], $invoked);
+    }
+
     public function test_one_site_failure_does_not_stop_other_sites(): void
     {
         Http::fake([
@@ -96,7 +114,7 @@ final class ScrapeActionTest extends TestCase
             public function __invoke(LoggerInterface $logger): void {}
         });
 
-        $scrapeAction = app(ScrapeAction::class);
+        $scrapeAction = $this->scrapeActionWithoutPause();
 
         // Japan's list fetch fails entirely, but Twitrans must still run before
         // the failure is rethrown so the caller (ScrapeCommand) can still
@@ -128,7 +146,7 @@ final class ScrapeActionTest extends TestCase
 
         // 1件目(403)は呼び出し元が report() するので投げ直され、2件目(404)はここで report() される。
         $this->assertThrows(
-            fn () => app(ScrapeAction::class)(null, new NullLogger),
+            fn () => $this->scrapeActionWithoutPause()(null, new NullLogger),
             fn (RequestException $requestException): bool => $requestException->response->status() === 403,
         );
 
@@ -152,12 +170,20 @@ final class ScrapeActionTest extends TestCase
         $testHandler = new TestHandler;
 
         $this->assertThrows(
-            fn () => app(ScrapeAction::class)(null, new Logger('test', [$testHandler])),
+            fn () => $this->scrapeActionWithoutPause()(null, new Logger('test', [$testHandler])),
             \RuntimeException::class,
             'Japan is broken',
         );
 
         $notReported = array_filter($testHandler->getRecords(), fn (LogRecord $logRecord): bool => $logRecord->message === 'report failed');
         $this->assertCount(2, $notReported);
+    }
+
+    /**
+     * 複数サイトの扱いを確かめるテストが、どのサイトを止めているかに左右されないようにする。
+     */
+    private function scrapeActionWithoutPause(): ScrapeAction
+    {
+        return app(ScrapeAction::class, ['pausedSites' => []]);
     }
 }
