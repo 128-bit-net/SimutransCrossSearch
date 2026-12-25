@@ -23,7 +23,8 @@
         <link rel="shortcut icon" href="{{ url('/favicon.ico') }}" type="image/vnd.microsoft.ico" />
         @include('feed::links')
 
-        <script src="https://cdn.tailwindcss.com"></script>
+        {{-- 画面で使うクラスを変えたら composer run css で作り直す --}}
+        <link rel="stylesheet" href="{{ url('/app.css') }}?v={{ md5_file(public_path('app.css')) }}">
     </head>
     <body class="dark:bg-gray-900 ">
         @include('header')

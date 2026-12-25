@@ -31,6 +31,10 @@ final class IndexPageStructureTest extends TestCase
             '案内文は警告ではない' => ['//*[@role="alert"][contains(., "Simutrans Japan")]', 0],
             'フィードの案内' => ['//head/link[@rel="alternate"][@type="application/atom+xml"][contains(@href, "/feed")]', 1],
             '通信エラーの案内は最初は隠す' => ['//*[@id="request-error"][@role="alert"][@hidden]', 1],
+            // 外部の配信元が落ちても表示が崩れないよう、CSS はサイトに置く。
+            'CSS はサイトに置いたものだけ' => ['//link[@rel="stylesheet"][not(contains(@href, "/app.css?v="))]', 0],
+            'サイトに置いた CSS' => ['//head/link[@rel="stylesheet"][contains(@href, "/app.css?v=")]', 1],
+            'スクリプトは Livewire だけ' => ['//script[@src][not(contains(@src, "/livewire"))]', 0],
         ];
     }
 
