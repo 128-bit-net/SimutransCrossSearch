@@ -6,6 +6,7 @@ namespace Tests\Feature\Livewire;
 
 use App\Enums\PakFilter;
 use App\Enums\PakSlug;
+use App\Enums\SearchOrder;
 use App\Enums\SiteName;
 use App\Livewire\Pages;
 use App\Models\Page;
@@ -110,12 +111,14 @@ final class PagesTest extends TestCase
 
         $html = Livewire::test(Pages::class)
             ->set('keyword', 'Locomotive')
+            ->set('sort', SearchOrder::TitleFirst->value)
             ->set('paks.'.PakSlug::Pak64->value, false)
             ->call('onConditionUpdate')
             ->html();
 
         $this->assertMatchesRegularExpression('#href="[^"]*[?&](amp;)?page=2[^"]*"#', $html);
         $this->assertMatchesRegularExpression('#href="[^"]*keyword=Locomotive[^"]*"#', $html);
+        $this->assertMatchesRegularExpression('#href="[^"]*sort=title[^"]*"#', $html);
         $this->assertMatchesRegularExpression('#href="[^"]*paks%5B'.PakSlug::Pak64->value.'%5D=0[^"]*"#', $html);
     }
 
@@ -152,12 +155,39 @@ final class PagesTest extends TestCase
             ->set('keyword', 'foo')
             ->set('paks.'.PakSlug::Pak64->value, false)
             ->set('sites.'.SiteName::Japan->value, false)
+            ->set('sort', SearchOrder::TitleFirst->value)
             ->set('page', 3)
             ->call('clear')
             ->assertSet('keyword', '')
+            ->assertSet('sort', SearchOrder::Newest->value)
             ->assertSet('page', 1)
             ->assertSet('paks.'.PakSlug::Pak64->value, true)
             ->assertSet('sites.'.SiteName::Japan->value, true);
+    }
+
+    public function test_sort_from_the_url_is_applied_to_the_results(): void
+    {
+        $pak = Pak::factory()->create(['slug' => PakSlug::Pak128]);
+        Page::factory()->create(['title' => 'New page', 'text' => 'bus', 'last_modified' => '2026-12-02'])->paks()->attach($pak);
+        Page::factory()->create(['title' => 'Old bus', 'text' => 'text', 'last_modified' => '2026-12-01'])->paks()->attach($pak);
+        $titles = fn (string $sort): array => Livewire::withQueryParams(['keyword' => 'bus', 'sort' => $sort])
+            ->test(Pages::class)->instance()->pages->pluck('title')->all();
+
+        $this->assertSame(['Old bus', 'New page'], $titles('title'));
+        $this->assertSame(['New page', 'Old bus'], $titles('newest'));
+        $this->assertSame(['New page', 'Old bus'], $titles('unknown'));
+    }
+
+    public function test_sort_is_offered_only_when_there_is_a_word_to_find(): void
+    {
+        Livewire::test(Pages::class)
+            ->assertDontSee('並び順')
+            ->set('keyword', '-bus')
+            ->assertDontSee('並び順')
+            ->set('keyword', 'bus')
+            ->assertSee('並び順')
+            ->set('keyword', str_repeat('あ', 101))
+            ->assertDontSee('並び順');
     }
 
     public function test_negative_page_is_clamped_to_one(): void

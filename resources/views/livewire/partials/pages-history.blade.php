@@ -1,10 +1,10 @@
 {{-- 検索や絞り込みのたびに URL と履歴を1つ足し、ブラウザの「戻る」で前の条件と結果に戻す --}}
 @script
 <script>
-    const pick = ({ keyword, page, paks, sites }) => JSON.parse(JSON.stringify({ keyword, page, paks, sites }));
+    const pick = ({ keyword, page, paks, sites, sort }) => JSON.parse(JSON.stringify({ keyword, page, paks, sites, sort }));
 
     // 初期値のままの条件は書かない。書き方はページ送りのリンクと同じ。
-    window.searchUrl = ({ keyword, page, paks, sites }) => {
+    window.searchUrl = ({ keyword, page, paks, sites, sort }) => {
         const url = new URL(location.pathname, location.origin);
 
         if (keyword !== '') {
@@ -16,6 +16,10 @@
                 Object.entries(selection).forEach(([key, selected]) => url.searchParams.set(`${name}[${key}]`, selected ? '1' : '0'));
             }
         });
+
+        if (sort !== @js(App\Enums\SearchOrder::Newest->value)) {
+            url.searchParams.set('sort', sort);
+        }
 
         if (page > 1) {
             url.searchParams.set('page', page);

@@ -6,6 +6,7 @@ namespace App\Actions\SearchPage;
 
 use App\Enums\PakFilter;
 use App\Enums\PakSlug;
+use App\Enums\SearchOrder;
 use App\Models\Page;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -13,7 +14,7 @@ use Illuminate\Database\Eloquent\Builder;
 final class SearchAction
 {
     /**
-     * @param  array{keyword:string,paks:array<int,int|string>,sites:array<int,string>,page?:int|numeric-string|null}  $data
+     * @param  array{keyword:string,paks:array<int,int|string>,sites:array<int,string>,order?:SearchOrder,page?:int|numeric-string|null}  $data
      * @return LengthAwarePaginator<int,Page>
      */
     public function __invoke(array $data): LengthAwarePaginator
@@ -26,6 +27,10 @@ final class SearchAction
 
         $this->addPakQuery($query, $data['paks']);
         $this->addKeywordQuery($query, $data['keyword']);
+
+        if (($data['order'] ?? SearchOrder::Newest) === SearchOrder::TitleFirst) {
+            $this->addTitleFirstOrder($query, $data['keyword']);
+        }
 
         return $query->orderBy('last_modified', 'desc')
             ->paginate(perPage: 50, page: (int) ($data['page'] ?? 1))
@@ -79,20 +84,62 @@ final class SearchAction
      */
     private function addWordQuery(Builder $builder, string $word): void
     {
-        if (preg_match('/[\p{Hiragana}\p{Katakana}]/u', $word) !== 1) {
+        if (! $this->hasKana($word)) {
             $pattern = $this->toLikePattern($word);
             $builder->where('title', 'like', $pattern)->orWhere('text', 'like', $pattern);
 
             return;
         }
 
-        // 半角カナの濁点は1文字に数えるので、全角の語とは当たらない。両方の書き方で探す。
-        $fullWidth = mb_convert_kana($word, 'KV');
-        foreach (array_unique([$fullWidth, mb_convert_kana($fullWidth, 'kh')]) as $variant) {
-            $pattern = $this->toLikePattern($variant);
+        foreach ($this->toKanaPatterns($word) as $pattern) {
             $builder->orWhereRaw('title like ? collate utf8mb4_0900_as_ci', [$pattern])
                 ->orWhereRaw('text like ? collate utf8mb4_0900_as_ci', [$pattern]);
         }
+    }
+
+    /**
+     * 除外しない語をすべて題名に含む記事を先にする。語の探し方は addWordQuery と同じ。
+     *
+     * @param  Builder<Page>  $builder
+     */
+    private function addTitleFirstOrder(Builder $builder, string $keyword): void
+    {
+        $conditions = [];
+        $patterns = [];
+        foreach ((new SplitKeyword)($keyword) as $word) {
+            if (str_starts_with($word, '-')) {
+                continue;
+            }
+
+            if ($this->hasKana($word)) {
+                $conditions[] = '(title like ? collate utf8mb4_0900_as_ci or title like ? collate utf8mb4_0900_as_ci)';
+                array_push($patterns, ...$this->toKanaPatterns($word));
+            } else {
+                $conditions[] = 'title like ?';
+                $patterns[] = $this->toLikePattern($word);
+            }
+        }
+
+        if ($conditions !== []) {
+            $builder->orderByRaw('('.implode(' and ', $conditions).') desc', $patterns);
+        }
+    }
+
+    private function hasKana(string $word): bool
+    {
+        return preg_match('/[\p{Hiragana}\p{Katakana}]/u', $word) === 1;
+    }
+
+    /**
+     * 半角カナの濁点は1文字に数えるので、全角の語とは当たらない。全角と半角の両方の書き方で探す。
+     *
+     * @return array{string,string}
+     */
+    private function toKanaPatterns(string $word): array
+    {
+        $fullWidth = mb_convert_kana($word, 'KV');
+
+        return [$this->toLikePattern($fullWidth), $this->toLikePattern(mb_convert_kana($fullWidth, 'kh'))];
     }
 
     /**

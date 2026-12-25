@@ -6,6 +6,7 @@ namespace App\Livewire;
 
 use App\Actions\SearchPage\SearchAction;
 use App\Enums\PakFilter;
+use App\Enums\SearchOrder;
 use App\Enums\SiteName;
 use App\Livewire\Attributes\UrlOnLoad;
 use App\Models\Page;
@@ -54,6 +55,9 @@ final class Pages extends Component
         SiteName::Portal->value => true,
     ];
 
+    #[UrlOnLoad]
+    public string $sort = SearchOrder::Newest->value;
+
     /**
      * `WithPagination`トレイトを外した分、ページネーションリンクの生成元URLを
      * 実際のページURLに合わせる処理（本来はトレイトの`boot()`が担っていた）を
@@ -70,6 +74,7 @@ final class Pages extends Component
         // 表示が実際の選択状態と食い違わないよう、ここで真偽値へ直す。
         $this->paks = $this->normalizedPaks();
         $this->sites = $this->normalizedSites();
+        $this->sort = $this->searchOrder()->value;
     }
 
     /**
@@ -94,7 +99,7 @@ final class Pages extends Component
 
     /**
      * ページネーションリンクは通常のURL遷移（`?page=N`）で行われ、`#[UrlOnLoad] $page` が
-     * 「今何ページ目か」を表す唯一の状態源。検索条件（キーワード・pak・サイト）を
+     * 「今何ページ目か」を表す唯一の状態源。検索条件（キーワード・pak・サイト・並び順）を
      * 変えたときは、ここで明示的に1ページ目へ戻す。
      */
     public function onConditionUpdate(): void
@@ -104,7 +109,7 @@ final class Pages extends Component
 
     public function clear(): void
     {
-        $this->reset('keyword', 'paks', 'sites', 'page');
+        $this->reset('keyword', 'paks', 'sites', 'sort', 'page');
         $this->resetValidation();
     }
 
@@ -118,6 +123,7 @@ final class Pages extends Component
             'keyword' => $this->keyword,
             'paks' => $this->selectedPaks(),
             'sites' => $this->selectedSites(),
+            'order' => $this->searchOrder(),
             // #[UrlOnLoad]は型不一致(TypeError)は弾くが、0以下の値はintとして許してしまうため、
             // ?page=-1 のような不正なURLでもここで1に丸める。
             'page' => max(1, $this->page),
@@ -132,6 +138,8 @@ final class Pages extends Component
             'keyword' => $this->keyword,
             'paks' => $this->normalizedPaks(),
             'sites' => $this->normalizedSites(),
+            // 既定の並び順は URL に書かない（null は URL に出ない）。
+            'sort' => $this->searchOrder() === SearchOrder::Newest ? null : $this->sort,
         ]);
     }
 
@@ -139,6 +147,14 @@ final class Pages extends Component
     public function highlighter(): KeywordHighlighter
     {
         return new KeywordHighlighter($this->keyword);
+    }
+
+    /**
+     * URL などから知らない値が入っていれば、既定の並び順にする。
+     */
+    private function searchOrder(): SearchOrder
+    {
+        return SearchOrder::tryFrom($this->sort) ?? SearchOrder::Newest;
     }
 
     /**
