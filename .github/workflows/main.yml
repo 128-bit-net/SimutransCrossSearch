@@ -61,9 +61,22 @@ jobs:
           name: TestLaravelLog-${{ matrix.test_suite }}
           path: storage/logs
 
+  css:
+    # public/app.css の作り直し忘れを見つける
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build CSS
+        run: composer run css
+
+      - name: Check committed CSS is up to date
+        run: git diff --exit-code public/app.css
+
   deploy:
     # tag push -> テスト通過後デプロイ
-    needs: [test, stan]
+    needs: [test, stan, css]
     if: ${{ success() && startsWith( github.ref, 'refs/tags/' ) }}
     runs-on: ubuntu-latest
     steps:

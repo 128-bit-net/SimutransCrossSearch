@@ -5,7 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Commands
 
 ```bash
-# 一式（dump-autoload + ide-helper + rector + phpstan + pint + docs-lint）
+# 一式（dump-autoload + ide-helper + rector + phpstan + pint + css + docs-lint）
 # ide-helper・rector・pint がファイルを書き換えるので、未コミットの変更が無い状態で実行する
 composer run all
 
@@ -14,6 +14,7 @@ composer run pint:check  # Pint dry-run
 composer run stan        # PHPStan
 composer run rector      # Rector（ファイルを書き換える。見るだけなら vendor/bin/rector --dry-run）
 
+composer run css         # 画面の CSS（public/app.css）を作り直す（requires Node.js）。Blade などで使う Tailwind のクラスを変えたら実行し、結果もコミットする
 composer run docs        # docs-lint (npx github:128na/docs-lint#v1.0.0, requires Node.js)
 ```
 

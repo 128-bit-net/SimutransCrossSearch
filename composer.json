@@ -64,6 +64,7 @@
             "@rector",
             "@stan",
             "@pint",
+            "@css",
             "@docs"
         ],
         "pint": [
@@ -80,6 +81,9 @@
         ],
         "docs": [
             "npx --yes github:128na/docs-lint#v1.0.0"
+        ],
+        "css": [
+            "npx --yes tailwindcss@3.4.17 --content './resources/views/**/*.blade.php,./app/Support/**/*.php' --output public/app.css"
         ]
     },
     "extra": {
