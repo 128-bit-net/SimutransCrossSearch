@@ -186,6 +186,42 @@ final class SearchActionTest extends TestCase
         $this->assertEqualsCanonicalizing([$percent->id, $underscore->id, $plain->id], $this->searchIds('-simutrans\addons'));
     }
 
+    public function test_voiced_marks_are_distinguished(): void
+    {
+        $bus = $this->createPage('路線バス', '本文A');
+        $path = $this->createPage('インストール先のパス', '本文B');
+        $textOnly = $this->createPage('大型車', '観光バスの詰め合わせ');
+
+        $this->assertEqualsCanonicalizing([$bus->id, $textOnly->id], $this->searchIds('バス'));
+        $this->assertSame([$path->id], $this->searchIds('パス'));
+        $this->assertSame([$path->id], $this->searchIds('-バス'));
+    }
+
+    /**
+     * @return array<string,array{string,string}>
+     */
+    public static function sameWords(): array
+    {
+        return [
+            'ひらがなとカタカナ' => ['路線バス', 'ばす'],
+            '半角カナ' => ['ｷﾊ40系', 'キハ'],
+            '半角カナの濁点' => ['ﾃﾞｨｰｾﾞﾙ機関車', 'ディーゼル'],
+            '半角カナの濁点とひらがな' => ['ﾔｰﾄﾞ', 'やーど'],
+            '半角カナの語' => ['路線バス', 'ﾊﾞｽ'],
+            '小さい仮名' => ['ディーゼル', 'デイーゼル'],
+            '全角の英数字と仮名' => ['Ｎ７００のりば', 'n700のりば'],
+            'アクセント記号' => ['Škoda', 'Skoda'],
+        ];
+    }
+
+    #[DataProvider('sameWords')]
+    public function test_other_differences_of_characters_are_ignored(string $title, string $keyword): void
+    {
+        $page = $this->createPage($title, '本文');
+
+        $this->assertSame([$page->id], $this->searchIds($keyword));
+    }
+
     public function test_zero_can_be_excluded(): void
     {
         $this->createPage('0系', '本文A');
