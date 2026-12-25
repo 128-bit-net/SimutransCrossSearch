@@ -28,6 +28,14 @@ final class FeedActionTest extends TestCase
         $this->assertFalse($pages->first()?->relationLoaded('rawPage'));
     }
 
+    public function test_does_not_return_delisted_pages(): void
+    {
+        Page::factory()->create(['title' => '掲載中']);
+        Page::factory()->create(['title' => '掲載元で消えた', 'delisted_at' => now()]);
+
+        $this->assertSame(['掲載中'], (new FeedAction)->get()->pluck('title')->all());
+    }
+
     public function test_feed_description_states_the_number_of_items_it_returns(): void
     {
         Page::factory()->count(FeedAction::MAX_ITEMS + 1)->create();

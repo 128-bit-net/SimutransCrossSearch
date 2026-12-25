@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Actions\Scrape\Wiki;
 
 use App\Actions\FailureTally;
+use App\Actions\Scrape\DelistMissingPages;
 use App\Actions\Scrape\FetchHtml;
 use App\Actions\Scrape\HandlerInterface;
 use App\Actions\Scrape\SleepBetweenRequests;
@@ -18,11 +19,17 @@ use Psr\Log\LoggerInterface;
  */
 abstract readonly class WikiHandler implements HandlerInterface
 {
+    /**
+     * 一覧の取得は、相手の都合で一部が抜けることがある。続けて出なかったときだけ、消えたとみなす。
+     */
+    private const int MISSES_UNTIL_DELISTED = 3;
+
     public function __construct(
         private FetchHtml $fetchHtml,
         private WikiFindUrls $findUrls,
         private UpdateOrCreateRawPage $updateOrCreateRawPage,
         private SleepBetweenRequests $sleepBetweenRequests,
+        private DelistMissingPages $delistMissingPages,
         private SiteName $siteName,
         private Encoding $encoding,
         private int $intervalSeconds,
@@ -54,5 +61,6 @@ abstract readonly class WikiHandler implements HandlerInterface
         }
 
         $failureTally->throwIfMostlyFailed($logger);
+        ($this->delistMissingPages)($this->siteName, $urls, self::MISSES_UNTIL_DELISTED, $logger);
     }
 }

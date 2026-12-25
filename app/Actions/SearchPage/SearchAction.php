@@ -19,6 +19,7 @@ final class SearchAction
     public function __invoke(array $data): LengthAwarePaginator
     {
         $query = Page::query()
+            ->listed()
             // 絞り込みに使った Pak だけでなく、記事に付いている Pak をすべて表示する。
             ->with('paks')
             ->whereIn('site_name', $data['sites']);

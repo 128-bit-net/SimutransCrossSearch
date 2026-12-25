@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Actions\Scrape\Japan;
 
+use App\Actions\Scrape\DelistMissingPages;
 use App\Actions\Scrape\FetchHtml;
 use App\Actions\Scrape\Japan\FindUrls;
 use App\Actions\Scrape\Japan\Handler;
@@ -43,6 +44,7 @@ final class HandlerFailureTest extends TestCase
             new FindUrls(new FetchHtml(retryTimes: 1, sleepMilliseconds: 1, useCache: false)),
             new UpdateOrCreateRawPage,
             new SleepBetweenRequests,
+            new DelistMissingPages,
         );
 
         // 1件だけの一覧でその1件が失敗したので「全部失敗」として投げられる。
@@ -74,6 +76,7 @@ final class HandlerFailureTest extends TestCase
             new FindUrls(new FetchHtml(retryTimes: 1, sleepMilliseconds: 1, useCache: false)),
             new UpdateOrCreateRawPage,
             new SleepBetweenRequests,
+            new DelistMissingPages,
         );
 
         // 1件だけの一覧でその1件が失敗したので「全部失敗」として投げられる。

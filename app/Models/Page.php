@@ -7,6 +7,8 @@ namespace App\Models;
 use App\Enums\SiteName;
 use Carbon\CarbonImmutable;
 use Database\Factories\PageFactory;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -24,12 +26,15 @@ use Spatie\Feed\FeedItem;
  * @property string $text
  * @property string $title
  * @property CarbonImmutable $last_modified 元記事の最終更新日時
+ * @property int $missing_count 掲載元の一覧に続けて出なかった回数
+ * @property Carbon|null $delisted_at 検索から外した日時
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Collection<int, Pak> $paks
  * @property-read int|null $paks_count
  * @property-read RawPage $rawPage
  *
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Page listed()
  * @method static \Illuminate\Database\Eloquent\Builder<static>|Page newModelQuery()
  * @method static \Illuminate\Database\Eloquent\Builder<static>|Page newQuery()
  * @method static \Illuminate\Database\Eloquent\Builder<static>|Page query()
@@ -52,6 +57,7 @@ final class Page extends Model implements Feedable
     protected $casts = [
         'site_name' => SiteName::class,
         'last_modified' => 'immutable_datetime',
+        'delisted_at' => 'datetime',
     ];
 
     /**
@@ -85,5 +91,16 @@ final class Page extends Model implements Feedable
             ->updated($this->last_modified)
             ->link($this->url)
             ->authorName(__('misc.'.$this->site_name->value));
+    }
+
+    /**
+     * 検索・フィード・Notion に出す記事。掲載元で消えた記事を除く。
+     *
+     * @param  Builder<$this>  $builder
+     */
+    #[Scope]
+    protected function listed(Builder $builder): void
+    {
+        $builder->whereNull('delisted_at');
     }
 }
