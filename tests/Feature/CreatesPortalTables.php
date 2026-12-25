@@ -34,6 +34,7 @@ trait CreatesPortalTables
             $blueprint->json('contents');
             $blueprint->timestamp('modified_at');
             $blueprint->timestamps();
+            $blueprint->softDeletes();
         });
         $builder->create('categories', function (Blueprint $blueprint): void {
             $blueprint->id();

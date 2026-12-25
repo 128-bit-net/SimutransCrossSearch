@@ -20,11 +20,14 @@ namespace App\Models{
  * @property string $text
  * @property string $title
  * @property \Carbon\CarbonImmutable $last_modified 元記事の最終更新日時
+ * @property int $missing_count 掲載元の一覧に続けて出なかった回数
+ * @property \Illuminate\Support\Carbon|null $delisted_at 検索から外した日時
  * @property \Illuminate\Support\Carbon|null $created_at
  * @property \Illuminate\Support\Carbon|null $updated_at
  * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\Pak> $paks
  * @property-read int|null $paks_count
  * @property-read \App\Models\RawPage $rawPage
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Page listed()
  * @method static \Illuminate\Database\Eloquent\Builder<static>|Page newModelQuery()
  * @method static \Illuminate\Database\Eloquent\Builder<static>|Page newQuery()
  * @method static \Illuminate\Database\Eloquent\Builder<static>|Page query()

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Actions\Scrape\Twitrans;
 
+use App\Actions\Scrape\DelistMissingPages;
 use App\Actions\Scrape\FetchHtml;
 use App\Actions\Scrape\SleepBetweenRequests;
 use App\Actions\Scrape\UpdateOrCreateRawPage;
@@ -22,12 +23,14 @@ final readonly class Handler extends WikiHandler
         FindUrls $findUrls,
         UpdateOrCreateRawPage $updateOrCreateRawPage,
         SleepBetweenRequests $sleepBetweenRequests,
+        DelistMissingPages $delistMissingPages,
     ) {
         parent::__construct(
             $fetchHtml,
             $findUrls,
             $updateOrCreateRawPage,
             $sleepBetweenRequests,
+            $delistMissingPages,
             SiteName::Twitrans,
             Encoding::UTF_8,
             self::INTERVAL_SECONDS,

@@ -35,6 +35,13 @@ final class SyncActionTest extends TestCase
         ]);
         $pageToCreate->paks()->attach($pak);
 
+        // This page disappeared from the original site, should be deleted from Notion
+        Page::factory()->create([
+            'url' => 'https://example.com/delete',
+            'last_modified' => now(),
+            'delisted_at' => now(),
+        ]);
+
         // This page exists in both DB and Notion, should be updated
         Page::factory()->create([
             'title' => 'Updated Addon',

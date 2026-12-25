@@ -34,7 +34,7 @@ final readonly class SyncAction
         $database = $this->notion->databases()->find($databaseId);
         $notionPages = collect($this->notion->databases()->queryAllPages($database));
 
-        $pages = Page::query()->with('paks')->orderBy('last_modified', 'desc')->limit($limit)->get();
+        $pages = Page::query()->listed()->with('paks')->orderBy('last_modified', 'desc')->limit($limit)->get();
 
         // 1 件の Notion API エラーでバッチ全体を止めず、項目単位で隔離して継続する。
         $failed = $this->deleteOldNotionPages($pages, $notionPages)

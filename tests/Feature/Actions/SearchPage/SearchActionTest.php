@@ -97,6 +97,20 @@ final class SearchActionTest extends TestCase
         $this->assertSame($page2->id, $result->first()->id);
     }
 
+    public function test_delisted_pages_are_not_found(): void
+    {
+        $listed = Page::factory()->create(['site_name' => SiteName::Japan, 'title' => 'Bus']);
+        Page::factory()->create(['site_name' => SiteName::Japan, 'title' => 'Bus', 'delisted_at' => now()]);
+
+        $result = (new SearchAction)([
+            'keyword' => 'Bus',
+            'sites' => [SiteName::Japan->value],
+            'paks' => array_column(PakFilter::cases(), 'value'),
+        ]);
+
+        $this->assertSame([$listed->id], collect($result->items())->pluck('id')->all());
+    }
+
     public function test_orders_by_last_modified_desc(): void
     {
         $page1 = Page::factory()->create([

@@ -17,6 +17,7 @@ final class FeedAction
     public function get(): Collection
     {
         return Page::query()
+            ->listed()
             ->with('paks')
             ->orderBy('last_modified', 'desc')
             ->limit(self::MAX_ITEMS)

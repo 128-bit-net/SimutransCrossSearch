@@ -6,6 +6,7 @@ namespace App\Actions\Scrape\Portal;
 
 use App\Actions\FailureTally;
 use App\Actions\Scrape\BulkUpdateOrCreateRawPage;
+use App\Actions\Scrape\DelistMissingPages;
 use App\Actions\Scrape\HandlerInterface;
 use App\Enums\SiteName;
 use Illuminate\Support\Collection;
@@ -14,9 +15,15 @@ use Psr\Log\LoggerInterface;
 
 final readonly class Handler implements HandlerInterface
 {
+    /**
+     * 公開中かどうかは Portal の DB で確かに分かるので、一度で外す。
+     */
+    private const int MISSES_UNTIL_DELISTED = 1;
+
     public function __construct(
         private AllUrl $allUrl,
         private BulkUpdateOrCreateRawPage $bulkUpdateOrCreateRawPage,
+        private DelistMissingPages $delistMissingPages,
     ) {}
 
     #[\Override]
@@ -24,7 +31,9 @@ final readonly class Handler implements HandlerInterface
     {
         $failureTally = new FailureTally(SiteName::Portal, '収集');
 
-        foreach (($this->allUrl)()->chunk(100) as $urls) {
+        $allUrls = ($this->allUrl)();
+
+        foreach ($allUrls->chunk(100) as $urls) {
             $logger->info('Processing chunk', ['count' => count($urls)]);
 
             try {
@@ -45,5 +54,6 @@ final readonly class Handler implements HandlerInterface
         }
 
         $failureTally->throwIfMostlyFailed($logger);
+        ($this->delistMissingPages)(SiteName::Portal, $allUrls, self::MISSES_UNTIL_DELISTED, $logger);
     }
 }

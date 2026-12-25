@@ -22,6 +22,8 @@ final class OnlyPublishAddon implements Scope
     public function apply(Builder $builder, Model $model): void
     {
         $builder
+            // Portal は、削除された記事の行を status を変えずにしばらく残す。
+            ->whereNull('deleted_at')
             ->where('status', ArticleStatus::Publish)
             ->whereIn('post_type', [
                 ArticlePostType::AddonIntroduction,
