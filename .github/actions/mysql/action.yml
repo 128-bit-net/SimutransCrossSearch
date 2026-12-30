@@ -1,8 +1,18 @@
-name: 'Setup MySQL'
-description: 'Prepare the workspace for tests. MySQL itself runs as a service container in the workflow (ubuntu-latest no longer ships MySQL).'
+name: 'Wait for MySQL'
+description: 'start-mysql で起動した MySQL を待つ'
 runs:
   using: "composite"
   steps:
-  - name: chmod 777
-    run: chmod -R 0777 ./
-    shell: bash
+    # 初期化中の MySQL は TCP で受けないので、TCP でつながれば cs_test もできている
+    - name: Wait for MySQL
+      run: |
+        for i in $(seq 1 120); do
+          if docker exec mysql mysql -uroot -proot -h127.0.0.1 cs_test -e 'select version()' 2>/dev/null; then
+            exit 0
+          fi
+          sleep 1
+        done
+        cat "$RUNNER_TEMP/mysql-start.log"
+        docker logs mysql
+        exit 1
+      shell: bash

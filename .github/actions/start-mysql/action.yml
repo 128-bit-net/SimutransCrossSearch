@@ -1,0 +1,11 @@
+name: 'Start MySQL'
+description: 'MySQL の起動を裏で始める。使う前に mysql アクションで待つ'
+runs:
+  using: "composite"
+  steps:
+    # 本番と同じ 8.0 を使う（ランナーに入っている版は違う）。
+    # データはジョブごとに捨てるので、メモリ上に置く
+    - name: Start MySQL
+      run: |
+        nohup docker run -d --name mysql -p 3306:3306 --tmpfs /var/lib/mysql -e MYSQL_ROOT_PASSWORD=root -e MYSQL_DATABASE=cs_test mysql:8.0 > "$RUNNER_TEMP/mysql-start.log" 2>&1 &
+      shell: bash
