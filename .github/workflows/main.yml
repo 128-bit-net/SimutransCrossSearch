@@ -25,19 +25,6 @@ jobs:
 
   test:
     runs-on: ubuntu-latest
-    services:
-      mysql:
-        image: mysql:8.0
-        env:
-          MYSQL_ROOT_PASSWORD: root
-          MYSQL_DATABASE: cs_test
-        ports:
-          - 3306:3306
-        options: >-
-          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
-          --health-interval=5s
-          --health-timeout=5s
-          --health-retries=20
     strategy:
       matrix:
         test_suite: [Unit, Feature]
@@ -48,8 +35,12 @@ jobs:
       - name: .env
         run: php -r "copy('.env.ci', '.env');"
 
+      # DB を使うのは Feature だけ。待ち時間を減らすため、PHP の準備と同時に起動しておく
+      - uses: ./.github/actions/start-mysql
+        if: matrix.test_suite == 'Feature'
       - uses: ./.github/actions/php
       - uses: ./.github/actions/mysql
+        if: matrix.test_suite == 'Feature'
 
       - name: Test
         run: php artisan test --env=local --testsuite=${{ matrix.test_suite }}
